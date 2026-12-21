@@ -1,0 +1,41 @@
+# Agent Knowledge System
+
+给 Agent 使用的本地知识库。把排障经验保存为带修订的记录，先查少量候选，选中后再读正文。支持中英文检索、必要词过滤和冲突标记。运行只依赖 Python 3.12 标准库。
+
+## 从零开始
+
+在仓库根目录运行。以下示例创建一份新的合成库。若 demo-store 已存在，请使用其他新目录，或对已知库直接查询。
+
+~~~console
+python -I -X utf8 -B kb.py capabilities
+python -I -X utf8 -B kb.py --root demo-store init
+python -I -X utf8 -B kb.py --root demo-store submit --input examples/record.json
+python -I -X utf8 -B kb.py --root demo-store search "工具视图"
+~~~
+
+预期首条标题为“挂载目录与工具视图分别检查”。每条候选带有 id 和 revision。把两者传入 selected，即可读取该版本的适用条件和正文。
+
+~~~console
+python -I -X utf8 -B kb.py --root demo-store selected ID REVISION
+~~~
+
+从其他目录使用时，应用入口和存储目录都应使用绝对路径。输入文件和结果按 UTF-8 处理。正式数据放在源码仓库外。
+
+## 按任务找入口
+
+| 目标 | 入口 |
+| --- | --- |
+| 接入当前 Agent，限制查询和回包大小 | [检索协议](docs/agents.md) |
+| 理解版本、分类和存储绑定 | [架构与数据边界](docs/architecture.md) |
+| 调整实现并检查迁移 | [开发与验证](CONTRIBUTING.md) |
+| 核对数据使用权限 | [安全边界](SECURITY.md) |
+
+本地进程以当前系统用户身份工作。共享检索由单独适配器提供已审阅范围。仓库只含通用实现和合成示例，跨节点同步提供离线模拟。启动不会连接模型、远端机器或 GitHub。
+
+## 检查本地环境
+
+~~~console
+python -I -X utf8 -B scripts/check.py
+~~~
+
+测试在 .local 下新建隔离样本并保留。测试失败时先查看失败用例和样本，再决定如何处理。
