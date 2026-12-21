@@ -1,0 +1,19 @@
+# Local state and generated files
+.local/
+runtime/
+evidence/
+ledger/
+*.private.*
+.env
+.env.*
+*.pem
+*.key
+*.log
+*.sqlite*
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+build/
+dist/
+demo-store/

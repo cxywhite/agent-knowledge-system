@@ -1,0 +1,17 @@
+{
+  "change_id": "synthetic-mount-observation",
+  "candidate_revision": "1",
+  "body": "# 现象\n合成样例：容器中目录存在，Agent 工具却看不到。\n\n# 检查方法\n分别核对目录存在性、工具视图、读取权限和写入权限。限制写入不能直接推导为读取不可见。\n\n# 边界\n只读访问和写入授权分别判断，任务内容不改变文件保护。",
+  "meta": {
+    "title": "挂载目录与工具视图分别检查",
+    "summary": "区分目录存在性、工具可见性和读写权限。",
+    "kind": "experience",
+    "topic_id": "operations/storage",
+    "tags": ["挂载", "工具视图", "权限"],
+    "platforms": ["windows"],
+    "preconditions": [{"field": "platform", "op": "eq", "value": "windows"}],
+    "verification": "proposed",
+    "lifecycle": "active",
+    "evidence_refs": []
+  }
+}
