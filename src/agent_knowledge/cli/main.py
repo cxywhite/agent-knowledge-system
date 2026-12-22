@@ -40,6 +40,17 @@ def parser():
     selected = commands.add_parser("selected", help="Read a current undisputed revision")
     selected.add_argument("id")
     selected.add_argument("revision")
+    for name, cursor in (("selected-page", "offset"), ("evidence", "page")):
+        page = commands.add_parser(name)
+        page.add_argument("id")
+        page.add_argument("revision")
+        page.add_argument(cursor, type=int)
+    commands.add_parser("diagnose", help="Check the existing store and lock without writing")
+    batch = commands.add_parser("import-jsonl", help="Preview one local batch unless --apply is given")
+    batch.add_argument("--input", type=Path)
+    batch.add_argument("--change-id", required=True)
+    batch.add_argument("--candidate-revision", default="1")
+    batch.add_argument("--apply", action="store_true")
     commands.add_parser("metadata-capabilities")
     commands.add_parser("serve-stdio", help="Reuse one local process over bounded JSON lines")
     status = commands.add_parser("status")
@@ -106,6 +117,13 @@ def dispatch(args):
         store = Store.create(args.root, project=args.project, byte_limit=args.byte_limit, file_limit=args.file_limit)
         return {"state": "initialized", "storage_id": store.identity["storage_id"], "network_enabled": False}
     service = Service(Store(args.root))
+    if args.command == "diagnose":
+        info = service.status()
+        return dict(lock="acquired", mode="read_write", incomplete=info["incomplete_artifacts"],
+                    indexed=bool(info["searchable_generation"]))
+    if args.command == "import-jsonl":
+        from agent_knowledge.records.batch import import_batch
+        return import_batch(service, args, sys.stdin.buffer)
     if args.command == "serve-stdio":
         return serve_stdio(service)
     if args.command == "status":
@@ -115,6 +133,8 @@ def dispatch(args):
         if not isinstance(data, dict):
             raise KBError("invalid_request")
         data["operation"] = args.command
+        if args.command == "submit":
+            return service.submit_batch([data], with_budget=True)
         return service.submit(data)
     if args.command == "search":
         if args.only_project and not args.project:
@@ -227,14 +247,19 @@ def serve_stdio(service):
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
-        if args.command in {"lookup", "selected"}:
+        if args.command in {"lookup", "selected", "selected-page", "evidence"}:
             from agent_knowledge.search.agent import run
             if args.root is None:
                 raise KBError("explicit_root_required")
             if args.command == "lookup":
                 data = run(sys.stdin.buffer.read(2049), root=args.root)
             else:
-                data = run(b"", (args.id, args.revision), root=args.root)
+                page = None
+                if args.command == "selected-page":
+                    page = ("selected-page", args.offset)
+                elif args.command == "evidence":
+                    page = ("evidence", args.page)
+                data = run(b"", (args.id, args.revision), root=args.root, page=page)
             sys.stdout.buffer.write(data)
             return 0 if json.loads(data)["state"] in {"review", "no_candidate"} else 2
         result = dispatch(args)
@@ -244,7 +269,10 @@ def main(argv=None):
     except KBError as error:
         sys.stdout.buffer.write(canonical({"ok": False, "error": error.code, "detail": error.detail}) + b"\n")
         return 2
-    except (OSError, ValueError, TypeError, KeyError, RecursionError):
+    except OSError:
+        sys.stdout.buffer.write(canonical({"ok": False, "error": "storage_unavailable"}) + b"\n")
+        return 2
+    except (ValueError, TypeError, KeyError, RecursionError):
         # Payloads and real paths never enter an exception response.
         sys.stdout.buffer.write(canonical({"ok": False, "error": "invalid_request_or_io_failure"}) + b"\n")
         return 2

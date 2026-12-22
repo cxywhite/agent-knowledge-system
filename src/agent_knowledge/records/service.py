@@ -231,7 +231,12 @@ class Service:
     def submit(self, request, auto_index=True):
         return self.submit_batch([request], auto_index=auto_index)
 
-    def submit_batch(self, requests, auto_index=True):
+    def submit_batch(self, requests, auto_index=True, *, owner_import=False, preview=False,
+                     with_budget=False):
+        if owner_import and self.context.caller != self.store.initial_policy["owner"]:
+            raise KBError("unavailable")
+        if preview and not owner_import:
+            raise KBError("invalid_batch")
         if not isinstance(requests, list) or not 1 <= len(requests) <= 1000:
             raise KBError("invalid_batch")
         # A batch is one logical operation; per-item identifiers must agree.
@@ -261,7 +266,11 @@ class Service:
             replay = self._replay(state, key, request_digest)
             if replay:
                 return self._enrich_ack(state, replay)
+            if owner_import:
+                from agent_knowledge.records.batch import validate_rows
+                validate_rows(self, state, requests)
             entries, objects, outcomes = [], {}, []
+            reading = []
             batch_ids = {valid_id(req["id"]) for req in requests if "id" in req}
             seen_ids, batch_aliases = set(), set()
             for i, req in enumerate(requests):
@@ -319,6 +328,9 @@ class Service:
                          "schema_version": SCHEMA_VERSION,
                          "audit": create_audit(req["body"], meta, parent_entries, actor, self.clock(), imported=operation == "migrate")}
                 entry["revision"] = revision_for(entry)
+                if with_budget:
+                    from agent_knowledge.search.pages import entry_budget
+                    reading.append(dict(line=i + 1, **entry_budget(entry, req["body"])))
                 objects[f"body-{len(entries)}"] = entry.pop("body").encode("utf-8")
                 entries.append(entry)
                 outcomes.append({"id": entry_id, "revision": entry["revision"],
@@ -329,6 +341,11 @@ class Service:
                       "candidate_revision": first["candidate_revision"], "entries": outcomes,
                       "shared_receipt": None, "backup_ack": None,
                       "sharing": "local_only", "requested_share": bool(first.get("requested_share", False))}
+            if with_budget:
+                result["reading"] = reading
+            if preview:
+                return dict(state="preview", count=len(requests), reading=reading,
+                            change_id=first["change_id"], candidate_revision=first["candidate_revision"])
             if first.get("requested_share"):
                 result["publication_lint"] = sorted(set(public_scan(requests)))
                 result["sharing"] = "quarantined" if result["publication_lint"] else "requires_registered_publication_adapter"

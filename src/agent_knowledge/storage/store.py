@@ -73,7 +73,13 @@ class Store:
             if self._held:
                 raise KBError("writer_reentry")
             self._verify_identity()
-            with safe_path(self.root, "writer.lock").open("r+b") as stream:
+            try:
+                handle = safe_path(self.root, "writer.lock").open("r+b")
+            except PermissionError:
+                raise KBError("lock_access_denied") from None
+            except OSError:
+                raise KBError("lock_unavailable") from None
+            with handle as stream:
                 if os.name == "nt":
                     import msvcrt
                     deadline = time.monotonic() + 10
@@ -87,7 +93,15 @@ class Store:
                             time.sleep(0.02)
                 else:
                     import fcntl
-                    fcntl.flock(stream.fileno(), fcntl.LOCK_EX)
+                    deadline = time.monotonic() + 10
+                    while True:
+                        try:
+                            fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                            break
+                        except BlockingIOError:
+                            if time.monotonic() >= deadline:
+                                raise KBError("writer_busy") from None
+                            time.sleep(0.02)
                 self._held = True
                 self._usage = None
                 try:

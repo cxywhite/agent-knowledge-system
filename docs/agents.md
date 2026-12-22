@@ -1,5 +1,7 @@
 # Agent 检索协议
 
+首次使用先用 diagnose 核对现有 writer.lock 的读写权限与互斥锁。见[本机诊断、精读分页、证据与批量导入](owner-import.md)。
+
 ## 一次查询
 
 用当前任务中的症状组成 q，hints 补充少量术语，must 仅填写确定的必要词。先脱敏，再用 JSON 序列化写入标准输入。不要拼接命令。无需单独调用模型生成关键词。
@@ -29,7 +31,8 @@ Get-Content -LiteralPath examples/query.json -Raw -Encoding utf8 | python -I -X 
 | no_candidate | 检查限定词，必要时换一种表述补查一次 |
 | incomplete | 索引覆盖不全，不能据此判定经验不存在 |
 | review_required | 版本过时或有争议，停止使用旧正文 |
-| budget_blocked | 停止自动展开，核对读取预算 |
+| budget_blocked | 核对 mode 与字节预算。selected-page 按原修订和返回偏移分段读，owner-read 交给获准的所有者维护 |
+| lock_access_denied、writer_busy、lock_unavailable | 停止查询，核对锁访问、锁等待或存储状态 |
 | unavailable、invalid_query | 核对存储授权、路径或查询格式 |
 
 lookup 和 selected 的正常结果直接返回状态对象。其他命令通常返回 ok 和 result。对错误响应同时检查退出码。未核验结果不得进入自动执行流程。
