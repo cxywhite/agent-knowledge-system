@@ -39,3 +39,5 @@ python -I -X utf8 -B scripts/check.py
 ~~~
 
 测试在 .local 下新建隔离样本并保留。测试失败时先查看失败用例和样本，再决定如何处理。
+
+[开发路线与分阶段验收](docs/development-roadmap.md)记录优先级、前置条件和检索成本的评估方法。

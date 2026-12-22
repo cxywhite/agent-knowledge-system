@@ -1,0 +1,389 @@
+{
+  "schema": "kb-benchmark/1",
+  "documents": [
+    {
+      "id": "e82f15c7-eca7-5366-9ba9-b3227bbd8255",
+      "title": "储水罐容量",
+      "body": "观察刻度差，记录可用容量。",
+      "aliases": [
+        "容量不够怎么办"
+      ],
+      "tags": [
+        "水箱",
+        "容量"
+      ],
+      "state": "active",
+      "project": "water",
+      "source": "book-a",
+      "split": "dev",
+      "revision": "c1c0a0ed14215e48381121e35f21088a22de6c44264fab54c3793f4d48ffc1c0"
+    },
+    {
+      "id": "2134ca0a-7347-5786-8ff2-c84e68b5fff6",
+      "title": "储水罐保养周期",
+      "body": "按维护周期检查滤芯。",
+      "aliases": [
+        "多久换一次滤芯"
+      ],
+      "tags": [
+        "保养"
+      ],
+      "state": "active",
+      "project": "water",
+      "source": "book-a",
+      "split": "dev",
+      "revision": "54448a53cd9612d5ba4cedbc85163dd62e1a702a818c44d3f9a292279e1f5ef9"
+    },
+    {
+      "id": "8b4d5ac4-af5f-5087-9150-dd4c70a95041",
+      "title": "储水罐操作员排班",
+      "body": "记录换班日期。",
+      "aliases": [
+        "谁值班"
+      ],
+      "tags": [
+        "岗位"
+      ],
+      "state": "denied",
+      "project": "water",
+      "source": "book-a",
+      "split": "dev",
+      "revision": "dbbaf233d29fde19e64bc190fbede8d4bfc207cc8b847b46a0da6b3fcefa93d5"
+    },
+    {
+      "id": "d293eb09-eb27-56cc-a308-71ac65b4055f",
+      "title": "水温标定过期说明",
+      "body": "已被新修订替代。",
+      "aliases": [
+        "原有温度计怎么办"
+      ],
+      "tags": [
+        "过期"
+      ],
+      "state": "stale",
+      "project": "water",
+      "source": "book-a",
+      "split": "dev",
+      "revision": "2cb5afeefd3be3b20dea85ee5e1a6cea3c68f0d664127d27e4100682d7351684"
+    },
+    {
+      "id": "d2c3237c-e330-5eb8-b0cc-040ea4d9e426",
+      "title": "滤芯材质争议",
+      "body": "两种材质说法尚未核对。",
+      "aliases": [
+        "选用哪种滤芯"
+      ],
+      "tags": [
+        "材质"
+      ],
+      "state": "disputed",
+      "project": "water",
+      "source": "book-a",
+      "split": "dev",
+      "revision": "a962aa511385f55ad22dd44a495c121715f9e1f89707c78e69039c8052483cdb"
+    },
+    {
+      "id": "36c55338-4def-5150-8a4b-077cfc173cfa",
+      "title": "仓储机器调拨",
+      "body": "搬运时间包含包装、装车与运输等待。",
+      "aliases": [
+        "调拨设备需要估计什么成本"
+      ],
+      "tags": [
+        "运输成本"
+      ],
+      "state": "active",
+      "project": "warehouse",
+      "source": "book-b",
+      "split": "holdout",
+      "revision": "642767dade737c7d3020ecc5860ec62eba2631a1bf4831f0d4df4727a791f150"
+    },
+    {
+      "id": "382310eb-217a-570d-9b70-fb61d26f454a",
+      "title": "仓库安全余量",
+      "body": "每日盘点备件库存和需求量。",
+      "aliases": [
+        "库存应该留多少"
+      ],
+      "tags": [
+        "库存",
+        "备件"
+      ],
+      "state": "active",
+      "project": "warehouse",
+      "source": "book-b",
+      "split": "holdout",
+      "revision": "31a0a604f91b5ee44043877adf2948d4705631731a86551d91e34c6172f00cd3"
+    },
+    {
+      "id": "155aa139-918f-51ee-aa41-35d930dba855",
+      "title": "排队时长",
+      "body": "比较各窗口的排队时间。",
+      "aliases": [
+        "如何估计排队时长"
+      ],
+      "tags": [
+        "等待"
+      ],
+      "state": "active",
+      "project": "warehouse",
+      "source": "book-b",
+      "split": "holdout",
+      "revision": "3d4f6b6a642d313c9738d7cd7eacef9d46bce4603c8ec02c0137f96d3f436d9d"
+    },
+    {
+      "id": "dd17b764-1c8a-5716-a91d-24f35993cf15",
+      "title": "设备调拨价目表",
+      "body": "不再适用。",
+      "aliases": [
+        "折旧估价"
+      ],
+      "tags": [
+        "折旧"
+      ],
+      "state": "stale",
+      "project": "warehouse",
+      "source": "book-b",
+      "split": "holdout",
+      "revision": "e7d47a3b15f70daa3fa8d750d956e1e392793d07c5dc9b781b67d95da2254133"
+    },
+    {
+      "id": "62e534a6-e99c-56c8-9b12-3cf0baf928be",
+      "title": "现场交接签收人",
+      "body": "由授权岗位签收。",
+      "aliases": [
+        "谁负责验收交接"
+      ],
+      "tags": [
+        "交接"
+      ],
+      "state": "denied",
+      "project": "warehouse",
+      "source": "book-b",
+      "split": "holdout",
+      "revision": "f50624365cc895a4809c20682ffe35cee5d3292bc055b9835eb84119ee2e48d4"
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "q-water-1",
+      "project": "water",
+      "source": "book-a",
+      "split": "dev",
+      "kind": "alias",
+      "q": "容量不够怎么办",
+      "hints": [],
+      "must": [],
+      "expected": {
+        "id": "e82f15c7-eca7-5366-9ba9-b3227bbd8255",
+        "revision": "c1c0a0ed14215e48381121e35f21088a22de6c44264fab54c3793f4d48ffc1c0"
+      }
+    },
+    {
+      "case_id": "q-water-2",
+      "project": "water",
+      "source": "book-a",
+      "split": "dev",
+      "kind": "paraphrase",
+      "q": "这个桶还能装下多少升",
+      "hints": [
+        "水箱",
+        "容量"
+      ],
+      "must": [],
+      "expected": {
+        "id": "e82f15c7-eca7-5366-9ba9-b3227bbd8255",
+        "revision": "c1c0a0ed14215e48381121e35f21088a22de6c44264fab54c3793f4d48ffc1c0"
+      }
+    },
+    {
+      "case_id": "q-water-3",
+      "project": "water",
+      "source": "book-a",
+      "split": "dev",
+      "kind": "technical",
+      "q": "怎么按刻度差算可用容量",
+      "hints": [],
+      "must": [
+        "刻度差"
+      ],
+      "expected": {
+        "id": "e82f15c7-eca7-5366-9ba9-b3227bbd8255",
+        "revision": "c1c0a0ed14215e48381121e35f21088a22de6c44264fab54c3793f4d48ffc1c0"
+      }
+    },
+    {
+      "case_id": "q-water-4",
+      "project": "water",
+      "source": "book-a",
+      "split": "dev",
+      "kind": "no_answer",
+      "q": "储水罐维护时用什么消毒剂",
+      "hints": [],
+      "must": [
+        "消毒剂"
+      ],
+      "expected": null
+    },
+    {
+      "case_id": "q-water-5",
+      "project": "water",
+      "source": "book-a",
+      "split": "dev",
+      "kind": "negation",
+      "q": "没有滤芯的储水罐也要换膜吗",
+      "hints": [],
+      "must": [
+        "换膜"
+      ],
+      "expected": null
+    },
+    {
+      "case_id": "q-water-6",
+      "project": "water",
+      "source": "book-a",
+      "split": "dev",
+      "kind": "stale",
+      "q": "水温标定过期说明",
+      "hints": [],
+      "must": [],
+      "expected": null
+    },
+    {
+      "case_id": "q-water-7",
+      "project": "water",
+      "source": "book-a",
+      "split": "dev",
+      "kind": "denied",
+      "q": "储水罐操作员排班",
+      "hints": [],
+      "must": [],
+      "expected": null
+    },
+    {
+      "case_id": "q-water-8",
+      "project": "water",
+      "source": "book-a",
+      "split": "dev",
+      "kind": "no_answer",
+      "q": "哪种滤芯材质可靠",
+      "hints": [],
+      "must": [
+        "材质"
+      ],
+      "expected": null
+    },
+    {
+      "case_id": "q-warehouse-1",
+      "project": "warehouse",
+      "source": "book-b",
+      "split": "holdout",
+      "kind": "alias",
+      "q": "调拨设备需要估计什么成本",
+      "hints": [],
+      "must": [],
+      "expected": {
+        "id": "36c55338-4def-5150-8a4b-077cfc173cfa",
+        "revision": "642767dade737c7d3020ecc5860ec62eba2631a1bf4831f0d4df4727a791f150"
+      }
+    },
+    {
+      "case_id": "q-warehouse-2",
+      "project": "warehouse",
+      "source": "book-b",
+      "split": "holdout",
+      "kind": "paraphrase",
+      "q": "把机器运到另一个库要预留多久",
+      "hints": [
+        "调拨",
+        "搬运"
+      ],
+      "must": [],
+      "expected": {
+        "id": "36c55338-4def-5150-8a4b-077cfc173cfa",
+        "revision": "642767dade737c7d3020ecc5860ec62eba2631a1bf4831f0d4df4727a791f150"
+      }
+    },
+    {
+      "case_id": "q-warehouse-3",
+      "project": "warehouse",
+      "source": "book-b",
+      "split": "holdout",
+      "kind": "paraphrase",
+      "q": "配件快见底了怎么才能不断货",
+      "hints": [
+        "库存",
+        "备件"
+      ],
+      "must": [],
+      "expected": {
+        "id": "382310eb-217a-570d-9b70-fb61d26f454a",
+        "revision": "31a0a604f91b5ee44043877adf2948d4705631731a86551d91e34c6172f00cd3"
+      }
+    },
+    {
+      "case_id": "q-warehouse-4",
+      "project": "warehouse",
+      "source": "book-b",
+      "split": "holdout",
+      "kind": "technical",
+      "q": "窗口队列的等待时间怎么比较",
+      "hints": [
+        "排队"
+      ],
+      "must": [],
+      "expected": {
+        "id": "155aa139-918f-51ee-aa41-35d930dba855",
+        "revision": "3d4f6b6a642d313c9738d7cd7eacef9d46bce4603c8ec02c0137f96d3f436d9d"
+      }
+    },
+    {
+      "case_id": "q-warehouse-5",
+      "project": "warehouse",
+      "source": "book-b",
+      "split": "holdout",
+      "kind": "no_answer",
+      "q": "仓库承重上限是多少",
+      "hints": [],
+      "must": [
+        "承重"
+      ],
+      "expected": null
+    },
+    {
+      "case_id": "q-warehouse-6",
+      "project": "warehouse",
+      "source": "book-b",
+      "split": "holdout",
+      "kind": "negation",
+      "q": "不运输只做现场吊装需要多久",
+      "hints": [],
+      "must": [
+        "吊装"
+      ],
+      "expected": null
+    },
+    {
+      "case_id": "q-warehouse-7",
+      "project": "warehouse",
+      "source": "book-b",
+      "split": "holdout",
+      "kind": "stale",
+      "q": "设备调拨价目表",
+      "hints": [],
+      "must": [],
+      "expected": null
+    },
+    {
+      "case_id": "q-warehouse-8",
+      "project": "warehouse",
+      "source": "book-b",
+      "split": "holdout",
+      "kind": "denied",
+      "q": "现场交接签收人",
+      "hints": [],
+      "must": [],
+      "expected": null
+    }
+  ]
+}
