@@ -36,3 +36,5 @@ Get-Content -LiteralPath examples/query.json -Raw -Encoding utf8 | python -I -X 
 | unavailable、invalid_query | 核对存储授权、路径或查询格式 |
 
 lookup 和 selected 的正常结果直接返回状态对象。其他命令通常返回 ok 和 result。对错误响应同时检查退出码。未核验结果不得进入自动执行流程。
+
+文档有多个检索入口时，按[文档引用、按需提炼与反馈复核](reference-nodes.md)选择章节。共享来源编号不授予原件访问权。
