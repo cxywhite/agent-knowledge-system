@@ -8,11 +8,11 @@
 python -I -X utf8 -B kb.py --root demo-store diagnose
 ~~~
 
-查询需要读取库中对象，还要能以读写模式打开现有 writer.lock 并取得互斥锁。diagnose 复用状态查询，检查库身份、锁、可见范围和索引，不创建锁文件。成功时 lock 为 acquired。新建空库尚无索引时 indexed 可以为 false。
+读者查询以只读句柄打开现有 writer.lock，并取得与写者相同的独占锁。读者 health 检查实际只读能力。所有者 diagnose 仍使用维护模式，要求锁文件可读写；它复用状态查询，检查身份、锁、可见范围与索引，不创建锁文件。成功时 lock 为 acquired。维护端拒绝不能用来判断读者端结果。先用固定入口 version、capabilities、schema 查安装能力，详见[入口发现](installed-capabilities.md)。
 
 | 返回码 | 处理方式 |
 | --- | --- |
-| lock_access_denied | 锁文件无法以读写模式打开。停止并让所有者核对运行身份与授权 |
+| lock_access_denied | 当前入口无法以其要求的模式打开原锁文件。按角色与失败阶段核对执行上下文，不改权限或切换角色 |
 | lock_unavailable | 锁文件缺失或无法打开。核实存储完整性 |
 | writer_busy | 等待操作系统锁超时。先核对其他维护任务，写操作按原号查状态 |
 | unavailable、storage_unavailable、missing_path | 核对指定的本地存储及当前访问范围 |

@@ -106,11 +106,16 @@ def main():
     assert any(r["evidence_pageable"] for r in preview["reading"])
     manifest = {p.relative_to(ROOT / "src").as_posix(): digest(check_local(p).read_bytes())
                 for p in (ROOT / "src" / "agent_knowledge").rglob("*.py")}
-    owner = out / "local-owner-v2"
-    reader = out / "local-daily-v3"
+    owner = out / "local-owner-v3"
+    reader = out / "local-daily-v4"
     owner_release = build_owner(ROOT / "src", owner, manifest)
     reader_release = build_reader(ROOT / "src", reader, manifest)
     manage, personal = owner / "manage.py", reader / "personal.py"
+    from scripts.check_catalog import check_installations
+    unchanged = tree(store.root)
+    catalog_checks = check_installations(reader, owner, store.root)
+    assert tree(store.root) == unchanged
+    save(out / "catalog-observations.json", catalog_checks)
     receipt = call(manage, ["import-jsonl", "--change-id", "boolq-real-import", "--apply"], payload)["result"]
     assert receipt["reading"] == preview["reading"]
     save(out / "import-receipt.json", receipt)

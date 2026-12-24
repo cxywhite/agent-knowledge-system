@@ -39,6 +39,13 @@ def launch():
     if package.stat().st_size != @SIZE@ or hashlib.sha256(package.read_bytes()).hexdigest() != @SHA@:
         raise ValueError()
     sys.path.insert(0, str(package))
+    from agent_knowledge.cli.catalog import describe
+    if not Path(sys.modules[describe.__module__].__file__).is_relative_to(package):
+        raise ValueError()
+    info = describe(sys.argv[1:], @PROFILE@, @RELEASE@, @SHA@)
+    if info is not None:
+        print(json.dumps(info, ensure_ascii=True, separators=(",", ":")))
+        return 0 if info["state"] in ("ready", "capabilities", "schema") else 2
     from agent_knowledge.cli.daily import main
     if not Path(sys.modules[main.__module__].__file__).is_relative_to(package):
         raise ValueError()
@@ -65,7 +72,7 @@ def build(src, target, manifest):
     from agent_knowledge.storage.safeio import canonical, check_local, digest, new_root, write_new
 
     src = check_local(src)
-    if not isinstance(manifest, dict) or "agent_knowledge/cli/daily.py" not in manifest:
+    if not isinstance(manifest, dict) or not {"agent_knowledge/cli/daily.py", "agent_knowledge/cli/catalog.py"} <= manifest.keys():
         raise ValueError("invalid_manifest")
     buf = io.BytesIO()
     with ZipFile(buf, "w") as archive:
@@ -99,10 +106,13 @@ def build(src, target, manifest):
     for filename, role in (("personal.py", "reader"), ("manage.py", "owner")):
         code = (LAUNCH.replace("@SIZE@", str(len(payload))).replace("@SHA@", repr(pins["daily.zip"]))
                 .replace("@DIRECTORY@", repr((identity.st_dev, identity.st_ino)))
-                .replace("@ROLE@", repr(role)).replace("@LOCATION@", repr(str(target / filename))))
+                .replace("@ROLE@", repr(role)).replace("@LOCATION@", repr(str(target / filename)))
+                .replace("@PROFILE@", repr("owner" if role == "owner" else "basic-reader"))
+                .replace("@RELEASE@", repr("daily-" + pins["daily.zip"][:12])))
         compile(code, filename, "exec")
         write_new(target, filename, code.encode())
         pins[filename] = digest(code.encode())
-    receipt = {"format": "daily/1", "application": pins, "modules": manifest}
+    receipt = {"format": "daily/2", "release": "daily-" + pins["daily.zip"][:12],
+               "application": pins, "modules": manifest}
     write_new(target, "release.json", canonical(receipt))
     return receipt

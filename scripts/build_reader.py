@@ -40,11 +40,18 @@ def launch():
     package = entry.parent / "daily.zip"
     if guard(package).st_size != @SIZE@ or hashlib.sha256(package.read_bytes()).hexdigest() != @SHA@:
         raise ValueError()
+    sys.path.insert(0, str(package))
+    from agent_knowledge.cli.catalog import describe
+    if not Path(sys.modules[describe.__module__].__file__).is_relative_to(package):
+        raise ValueError()
+    info = describe(sys.argv[1:], @PROFILE@, @RELEASE@, @SHA@)
+    if info is not None:
+        print(json.dumps(info, ensure_ascii=True, separators=(",", ":")))
+        return 0 if info["state"] in ("ready", "capabilities", "schema") else 2
     root = @ROOT@
     st = guard(root)
     if not root.is_dir() or (st.st_dev, st.st_ino) != @BINDING@:
         raise ValueError()
-    sys.path.insert(0, str(package))
     from agent_knowledge.cli.daily_trial import main
     if not Path(sys.modules[main.__module__].__file__).is_relative_to(package):
         raise ValueError()
@@ -67,7 +74,7 @@ def build(src, target, manifest):
     src = check_local(src)
     target = Path(target).absolute()
     if (not re.fullmatch(r"local-daily-v[1-9][0-9]{0,5}", target.name)
-            or type(manifest) is not dict or "agent_knowledge/cli/daily_trial.py" not in manifest):
+            or type(manifest) is not dict or not {"agent_knowledge/cli/daily_trial.py", "agent_knowledge/cli/catalog.py"} <= manifest.keys()):
         raise ValueError("invalid_release")
     store = check_local(target.parent / "data" / "personal-kb")
     if not store.is_dir() or not store.stat().st_ino:
@@ -103,7 +110,8 @@ def build(src, target, manifest):
         code = (_ENTRY.replace("@ENTRY@", repr(str(target / name))).replace("@SIZE@", str(len(payload)))
                 .replace("@SHA@", repr(pins["daily.zip"])).replace("@ROLE@", repr(role))
                 .replace("@BINDING@", repr((st.st_dev, st.st_ino))).replace("@ROOT@", expr)
-                .replace("@RELEASE@", repr(release)))
+                .replace("@RELEASE@", repr(release))
+                .replace("@PROFILE@", repr("trial-reader" if role == "reader" else "feedback")))
         compile(code, name, "exec")
         write_new(target, name, code.encode())
         pins[name] = digest(code.encode())

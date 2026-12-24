@@ -26,6 +26,7 @@ python -I -X utf8 -B kb.py --root demo-store selected ID REVISION
 | 目标 | 入口 |
 | --- | --- |
 | 接入当前 Agent，限制查询和回包大小 | [检索协议](docs/agents.md) |
+| 确认已安装入口的版本、角色与输入格式 | [安装能力查询](docs/installed-capabilities.md) |
 | 理解版本、分类和存储绑定 | [架构与数据边界](docs/architecture.md) |
 | 调整实现并检查迁移 | [开发与验证](CONTRIBUTING.md) |
 | 核对数据使用权限 | [安全边界](SECURITY.md) |
