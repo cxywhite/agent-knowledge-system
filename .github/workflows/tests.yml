@@ -1,4 +1,4 @@
-name: Offline tests
+name: Real source validation
 on: [push, pull_request]
 permissions:
   contents: read
@@ -14,4 +14,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -I -X utf8 -B scripts/check.py
+      - name: Validate against original public questions and passages
+        shell: pwsh
+        run: |
+          $lab = Join-Path $env:RUNNER_TEMP ("aks-real-" + $env:GITHUB_RUN_ID + "-" + $env:GITHUB_RUN_ATTEMPT)
+          New-Item -ItemType Directory -Path $lab -ErrorAction Stop | Out-Null
+          python -I -X utf8 -B scripts/fetch_real.py --output "$lab/boolq-validation.jsonl"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -I -X utf8 -B scripts/check_real.py --data "$lab/boolq-validation.jsonl" --output "$lab/results"
+          exit $LASTEXITCODE

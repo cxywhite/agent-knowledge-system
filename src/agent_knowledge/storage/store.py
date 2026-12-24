@@ -43,7 +43,10 @@ class Store:
                   "policy_digest": digest(canonical(policy))}))
         return cls(root)
 
-    def __init__(self, root: Path, fault=None):
+    def __init__(self, root: Path, fault=None, *, read_only=False):
+        if type(read_only) is not bool:
+            raise KBError("invalid_access_mode")
+        self._read_only = read_only
         self.root = check_local(Path(root))
         self.identity = read_json(self.root, "identity.json", 16384)
         self.initial_policy = read_json(self.root, "policy.json", 65536)
@@ -63,6 +66,14 @@ class Store:
         self._dependencies = {}
         self._usage = None
 
+    @property
+    def read_only(self):
+        return self._read_only
+
+    def _require_writable(self):
+        if self._read_only:
+            raise KBError("read_only_storage")
+
     def _verify_identity(self):
         if self.identity["physical"] != physical_identity(self.root):
             raise KBError("storage_identity_mismatch")
@@ -74,7 +85,7 @@ class Store:
                 raise KBError("writer_reentry")
             self._verify_identity()
             try:
-                handle = safe_path(self.root, "writer.lock").open("r+b")
+                handle = safe_path(self.root, "writer.lock").open("rb" if self._read_only else "r+b")
             except PermissionError:
                 raise KBError("lock_access_denied") from None
             except OSError:
@@ -125,6 +136,7 @@ class Store:
         return {"bytes": total, "files": count}
 
     def reserve(self, size, files):
+        self._require_writable()
         if not self._held:
             raise KBError("writer_lock_required")
         usage = self.stats()
@@ -134,6 +146,7 @@ class Store:
             raise KBError("capacity_blocked", "request not acknowledged")
 
     def _write(self, relative, data, stage):
+        self._require_writable()
         # Injection is only available to in-process synthetic test code.
         if self.fault:
             action = self.fault(stage)
@@ -145,6 +158,7 @@ class Store:
         return write_new(self.root, relative, data)
 
     def _object(self, data: bytes):
+        self._require_writable()
         sha = digest(data)
         for ref in self._object_cache.get(sha, []):
             if read_bytes(self.root, ref["path"], ref["size"] + 1) == data:
@@ -263,6 +277,7 @@ class Store:
                 "events": copy.deepcopy(self._events), "incomplete": sorted(self._invalid)}
 
     def append(self, event, objects=None):
+        self._require_writable()
         if not self._held:
             raise KBError("writer_lock_required")
         if "_objects" in event:

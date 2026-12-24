@@ -101,5 +101,14 @@ def budget(full):
 
 
 def entry_budget(entry, body):
-    return budget(projection(entry["id"], entry["revision"], entry["audit"]["updated_at"],
-                             entry["meta"], body))
+    full = projection(entry["id"], entry["revision"], entry.get("audit", {}).get("updated_at"),
+                      entry["meta"], body)
+    # Legacy unmarked references are not requests to expose evidence.
+    marked_visible = sum(ref.get("agent_visible") is True
+                         for ref in entry["meta"].get("evidence_refs", ()))
+    filtered = marked_visible - full["evidence_pageable"]
+    return dict(budget(full), evidence_count=full["evidence_count"],
+                evidence_available=full["evidence_available"],
+                evidence_pageable=full["evidence_pageable"],
+                evidence_filtered=filtered,
+                warnings=["agent_visible_evidence_filtered"] if filtered else [])

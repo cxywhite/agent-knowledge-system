@@ -18,6 +18,9 @@ from agent_knowledge.usage.contract import require, sha
 def _reader(root, argv):
     page = None
     match argv:
+        case ["health"]:
+            from agent_knowledge.search.health import reader_health
+            return canonical(reader_health(root)) + b"\n"
         case []:
             return run(sys.stdin.buffer.read(2049), root=root)
         case ["read", entry, revision]:
@@ -56,6 +59,9 @@ def _submit(root, command):
 def _owner(root, argv):
     args = Namespace(root=root, input=None, operation="submit", change_id=None, candidate_revision="1")
     match argv:
+        case ["verify-import"]:
+            from agent_knowledge.records.receipt_verify import read_request, verify_import
+            return verify_import(Service(Store(root, read_only=True)), read_request(sys.stdin.buffer))
         case ["submit" | "revise"]:
             return _submit(root, argv[0])
         case ["status" | "diagnose" | "index"]:
@@ -87,7 +93,7 @@ def main(root, role, argv) -> int:
         require(Path(root).is_absolute(), "invalid_root")
         if role == "reader":
             wire = _reader(root, argv)
-            if json.loads(wire)["state"] in ("review", "no_candidate"):
+            if json.loads(wire)["state"] in ("ready", "review", "no_candidate"):
                 code = 0
         else:
             wire = canonical({"ok": True, "result": _owner(root, argv)}) + b"\n"

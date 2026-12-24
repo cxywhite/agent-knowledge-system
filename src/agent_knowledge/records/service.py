@@ -321,6 +321,9 @@ class Service:
                         raise KBError("stale_base_revision")
                     # Receipt is durable, but no revision or update time is invented.
                     outcomes.append({"id": entry_id, "revision": parent_entries[0]["revision"], "state": "unchanged"})
+                    if with_budget:
+                        from agent_knowledge.search.pages import entry_budget
+                        reading.append(dict(line=i + 1, **entry_budget(parent_entries[0], req["body"])))
                     continue
                 entry = {"id": entry_id, "body": req["body"], "meta": meta,
                          "scope": {"space": space, "visibility": "private", "project": project},

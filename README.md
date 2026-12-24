@@ -2,9 +2,9 @@
 
 给 Agent 使用的本地知识库。把排障经验保存为带修订的记录，先查少量候选，选中后再读正文。支持中英文检索、必要词过滤和冲突标记。运行只依赖 Python 3.12 标准库。
 
-## 从零开始
+## 历史示例
 
-在仓库根目录运行。以下示例创建一份新的合成库。若 demo-store 已存在，请使用其他新目录，或对已知库直接查询。
+以下命令保留说明历史接口。本轮真实数据验收使用下方入口，不执行这些合成示例。若 demo-store 已存在，请使用其他新目录，或对已知库直接查询。
 
 ~~~console
 python -I -X utf8 -B kb.py capabilities
@@ -35,9 +35,11 @@ python -I -X utf8 -B kb.py --root demo-store selected ID REVISION
 ## 检查本地环境
 
 ~~~console
-python -I -X utf8 -B scripts/check.py
+python -I -X utf8 -B scripts/check_real.py --data SOURCE --output NEW_DIRECTORY
 ~~~
 
-测试在 .local 下新建隔离样本并保留。测试失败时先查看失败用例和样本，再决定如何处理。
+SOURCE 使用已核验的公开 BoolQ 原始验证集；NEW_DIRECTORY 必须是源码目录外的新路径。详见[真实数据验证](CONTRIBUTING.md)。所有测试副本和结果保留。测试失败时先查看实际状态，再决定如何处理。
+
+[归档核验与读取预检](docs/import-verification.md)说明证据过滤提示、所有者批量核验和当前只读文件系统边界。
 
 [开发路线与分阶段验收](docs/development-roadmap.md)记录优先级、前置条件和检索成本的评估方法。

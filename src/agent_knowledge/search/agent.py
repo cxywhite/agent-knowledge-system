@@ -28,7 +28,7 @@ def run(raw,selection=None,*,root,page=None):
     try:
         if selection is None:
             q=parse(raw)
-        s=Service(Store(root))
+        s=Service(Store(root, read_only=True))
         result=lookup(s,q) if selection is None else selected(s,*selection,page=page)
         data=canonical(result)+b'\n'
         if len(data)<=LIMIT:

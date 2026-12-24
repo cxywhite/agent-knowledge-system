@@ -38,3 +38,58 @@
 ## 变更记录
 
 - 2026-12-22 汇集已有来源，并录入 R05–R08。优先做本地混合检索对照，日用词法入口保持原状。
+
+## 会话运行时知识树（2026-12-23）
+
+核对日期 2026-12-23。以下条目是[设计候选与评测依据](session-memory.md)，均未在日用入口启用。动态页面和 master 分支按核对日理解，接入前还要固定实际客户端版本和适配器版本。
+
+| 编号 | 公开来源 | 借鉴内容和边界 |
+| --- | --- | --- |
+| M04 | [LangGraph Persistence](https://docs.langchain.com/oss/python/langgraph/persistence) | 延续 M01，将线程检查点与跨线程存储分开。仅保存允许的增量，避免完整对话快照 |
+| M05 | [Mastra Observational Memory](https://mastra.ai/docs/memory/observational-memory) | 分离近期观察与较慢的归纳，依据积累量触发。首版由当前任务顺便提炼，不默认增设两个模型调用 |
+| M06 | [MemGPT](https://arxiv.org/abs/2310.08560) | 分层管理有限上下文。先恢复关键事实与阻塞标志，再按需取正文 |
+| M07 | [A-MEM](https://arxiv.org/abs/2502.12110) | 结构化笔记和关联建议。模型提出关联，修订、冲突处理和授权交由确定性程序核对 |
+| M08 | [LongMemEval](https://arxiv.org/abs/2410.10813) | 分测提取、跨会话推理、时间、更新及拒答。跨会话改测授权交付和拒绝串读，独立构造合成题 |
+| M09 | Codex rust-v0.180.0 的[钩子输入](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/hooks/src/events/compact.rs#L24-L44) · [本地压缩](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/src/compact.rs#L191-L220) · [远程压缩](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/src/compact_remote_v2.rs#L211-L263) · [手动压缩测试](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/tests/suite/compact.rs#L804-L923) · [应用协议](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/app-server-protocol/src/protocol/common.rs#L2253-L2254) | 前置事件仅触发本地刷写。上游手动压缩测试中不支持的 block 输出不能阻止压缩。后置回调、上下文恢复入口、工具前置控制单独验收 |
+| M10 | DeepSeek Harness [压缩契约](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/compaction/compaction/README.md) · [事件类型](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/compaction/compaction/src/types.ts#L34-L85) · [基础实现](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/compaction/compaction-basic/README.md) · [发布包元数据](https://registry.npmjs.org/@deepseek-ai/dsh/0.2.2-rc.5) | 上游日志括号有开始和结束，结束可带错误。内部事件与外部回信分开验证。历史包元数据只能证明依赖关系，不推定部署能力 |
+
+- 2026-12-23 新增 M04–M10，补充会话树的依据和取舍。M01–M03 继续用于任务与长期知识分层、时间和有效采用。
+
+## 检索相关性、判断与提速（2026-12-23）
+
+核对原始论文摘要和官方模型卡。R06 继续作为倒数排名融合的依据。下列取舍对应[检索与证据分步试验](retrieval-and-evidence.md)。模型卡按核对日理解，程序不下载权重。
+
+| 编号 | 公开来源 | 借鉴点与当前取舍 |
+| --- | --- | --- |
+| R09 | [Bruch 等，混合检索融合方法比较](https://arxiv.org/abs/2210.11934) | 对照名次与凸组合，记录参数和同分策略。先做[短榜对照](../src/agent_knowledge/search/fusion_trial.py)，动态权重留给有原始分数的题集 |
+| R10 | [Qwen3 Reranker 0.6B 官方模型卡](https://huggingface.co/Qwen/Qwen3-Reranker-0.6B) | 对问题与候选共同打分。模型卡的 yes/no 归一化用于相关性，作为并集重排候选 |
+| R11 | [Sufficient Context](https://arxiv.org/abs/2411.06037) | 分开测材料够不够、够了以后是否正确使用。保留有借鉴价值的线索 |
+| R12 | [FActScore](https://arxiv.org/abs/2305.14251) · [TRUE](https://arxiv.org/abs/2204.04991) | 按原子事实逐项核验，记录每项的依据和反例。[离线判断](../src/agent_knowledge/search/support.py)只接收获准结构化事实 |
+| R13 | [HHEM 2.1 Open 模型卡](https://huggingface.co/vectara/hallucination_evaluation_model) · [概率校准研究](https://arxiv.org/abs/1706.04599) | 借鉴材料与结论一致性评分。卡片标注英文，中文覆盖、数值与否定句独立评估。使用留出题检查分数与正确率的差异 |
+| R14 | [RAPTOR](https://arxiv.org/abs/2401.18059) | 分层概括与多层检索。跨领域概括保留具体条件、来源与反例，向下核对证据 |
+| R15 | [ColBERT](https://arxiv.org/abs/2004.12832) · [PLAID](https://arxiv.org/abs/2205.09707) | 文档侧预计算、细粒度匹配与候选裁剪。先量内存、重建、延迟和质量，再决定是否引入多向量索引 |
+| R16 | [Lost in the Middle](https://arxiv.org/abs/2307.03172) | 设计距离和位置不同的关键条件题。与[合成会话树试验](session-trial.md)中的固定截取规则分开评价 |
+
+## 概率决策与图文证据（2026-12-23）
+
+对应[第二层决策和图文引用设计](retrieval-and-evidence.md)。以下为候选方法，核对日读取公开资料，未接入推理服务。
+
+| 编号 | 公开来源 | 借鉴点与边界 |
+| --- | --- | --- |
+| R17 | TypeSafe Jev [Noul](https://docs.typesafe.ai/primitives/noul) · [Choice](https://docs.typesafe.ai/primitives/choice) · [Score](https://docs.typesafe.ai/primitives/score) · [Confidence](https://docs.typesafe.ai/confidence) | 二元概率、类别分布、分级判断各自承担不同问题。区分支持概率与分布集中程度 |
+| R18 | TypeSafe [Companion Noul](https://docs.typesafe.ai/patterns/companion-noul) · [Routing by probability](https://docs.typesafe.ai/patterns/probability-routing) · [SelectiveNet](https://arxiv.org/abs/1901.09192) | 独立询问是否有候选适用。按任务控制误答和覆盖率，另设联合证据检查 |
+| R19 | [VistaTree](https://arxiv.org/abs/2611.29419) · [ColPali](https://arxiv.org/abs/2407.01449) | 分层摘要导航到原始图文页。对照直接检索页面图像，评估只在图中出现的内容 |
+| R20 | [Jev Images](https://docs.typesafe.ai/images) · [Box](https://docs.typesafe.ai/primitives/box) · [OpenBMB MiniCPM-OCR Jev](https://huggingface.co/openbmb/MiniCPM-OCR-Jev) | TypeSafe 的图像和定位功能标注为原型阶段。OpenBMB 的独立模型核查区域图像与识别结果的一致性，另行核验结论支持关系 |
+| R21 | [J2List](https://arxiv.org/abs/2612.29110) | 用同一批材料联合选择候选，再把原始证据交给下层判断。原论文任务为长文档重排，本项目另测结论判断 |
+
+## 本机判断模型与图文验收（2026-12-23）
+
+参见[证据判断与图文引用试验](decision-trial.md)。固定模型文件、论文原件和本机试验数据单独保留。
+
+| 编号 | 公开来源 | 本次使用 |
+| --- | --- | --- |
+| R22 | [Qwen3 4B Instruct 2507 FP8](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507-FP8/tree/8591804019c8b22094c3b5b4454e0edc05dffc98) · [Qwen3 前向实现](https://github.com/huggingface/transformers/blob/v4.55.4/src/transformers/models/qwen3/modeling_qwen3.py) | 读取固定权重，用限定选项的分数回答事实与迁移问题。只在离线试验采用本机分层计算 |
+| R23 | [mDeBERTa](https://huggingface.co/MoritzLaurer/mDeBERTa-v3-base-mnli-xnli) · [MiniLM](https://huggingface.co/MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli) | 多语言自然语言推断对照，按配置核对三类标签顺序 |
+| R24 | [mMARCO 交叉编码器](https://huggingface.co/cross-encoder/mmarco-mMiniLMv2-L12-H384-v1) | 对词法与向量并集重排，记录首位和前三的得失 |
+| R25 | [On Calibration of Modern Neural Networks](https://proceedings.mlr.press/v70/guo17a.html) | 独立校准集拟合一个温度，检查留出集概率质量与覆盖率 |
+| R26 | [MFlashKV v1](https://arxiv.org/abs/2612.09588v1) · [表 3](https://arxiv.org/pdf/2612.09588v1#page=23) · [表 6](https://arxiv.org/pdf/2612.09588v1#page=27) | 公开图文评测材料。用固定批量和延迟约束下的不同吞吐量检查结论适用范围，用跨列比较检查数值误判 |

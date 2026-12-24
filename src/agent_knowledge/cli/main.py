@@ -46,6 +46,8 @@ def parser():
         page.add_argument("revision")
         page.add_argument(cursor, type=int)
     commands.add_parser("diagnose", help="Check the existing store and lock without writing")
+    commands.add_parser("reader-health", help="Query-free reader capability preflight")
+    commands.add_parser("verify-import", help="Owner receipt readback; bounded JSON on stdin")
     batch = commands.add_parser("import-jsonl", help="Preview one local batch unless --apply is given")
     batch.add_argument("--input", type=Path)
     batch.add_argument("--change-id", required=True)
@@ -116,7 +118,13 @@ def dispatch(args):
     if args.command == "init":
         store = Store.create(args.root, project=args.project, byte_limit=args.byte_limit, file_limit=args.file_limit)
         return {"state": "initialized", "storage_id": store.identity["storage_id"], "network_enabled": False}
-    service = Service(Store(args.root))
+    if args.command == "reader-health":
+        from agent_knowledge.search.health import reader_health
+        return reader_health(args.root.absolute())
+    service = Service(Store(args.root, read_only=args.command == "verify-import"))
+    if args.command == "verify-import":
+        from agent_knowledge.records.receipt_verify import read_request, verify_import
+        return verify_import(service, read_request(sys.stdin.buffer))
     if args.command == "diagnose":
         info = service.status()
         return dict(lock="acquired", mode="read_write", incomplete=info["incomplete_artifacts"],
