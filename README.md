@@ -27,11 +27,12 @@ python -I -X utf8 -B kb.py --root demo-store selected ID REVISION
 | --- | --- |
 | 接入当前 Agent，限制查询和回包大小 | [检索协议](docs/agents.md) |
 | 确认已安装入口的版本、角色与输入格式 | [安装能力查询](docs/installed-capabilities.md) |
+| 准备和提交获准的真实使用反馈 | [统一 Issue 入口](docs/github-feedback.md) |
 | 理解版本、分类和存储绑定 | [架构与数据边界](docs/architecture.md) |
 | 调整实现并检查迁移 | [开发与验证](CONTRIBUTING.md) |
 | 核对数据使用权限 | [安全边界](SECURITY.md) |
 
-本地进程以当前系统用户身份工作。共享检索由单独适配器提供已审阅范围。仓库只含通用实现和合成示例，跨节点同步提供离线模拟。启动不会连接模型、远端机器或 GitHub。
+本地进程以当前系统用户身份工作。共享检索由单独适配器提供已审阅范围。仓库只含通用实现和合成示例，跨节点同步提供离线模拟。默认启动不会连接模型、远端机器或 GitHub；单独的 Issue 入口仅在显式调用网络命令时连接固定 GitHub 仓库。
 
 ## 检查本地环境
 

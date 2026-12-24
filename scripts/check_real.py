@@ -215,7 +215,11 @@ def main():
                    canonical(dict(change_id="boolq-real-import")))["result"]
     assert generic["counts"]["checked"] == 20 and generic["committed"]
     assert call(ROOT / "kb.py", ["--root", str(store.root), "reader-health"])["result"]["state"] == "ready"
+    from scripts.check_issue_real import exercise as exercise_issue
+    issue_records = [dict(title=row["question"], body=row["passage"]) for row in rows if len(row["question"]) <= 160][:3]
+    issue_report = exercise_issue(issue_records, out / "issue-feedback")
     summary = dict(schema="real-source-acceptance/1", source_sha256=PIN,
+        offline_issue_records=issue_report["records"],
         source_rows=[r["idx"] for r in rows], imported=len(rows),
         modules_imported=modules, preview_writes=0, verification_writes=0,
         verified=sum(p["counts"]["checked"] for p in pages),
