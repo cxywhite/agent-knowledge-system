@@ -1,20 +1,28 @@
-# 独立节点读者
+# Standalone reader for each node
 
-同一套检索代码可打包成离线 Python 应用，沿用本地授权、精确修订检查和共享检索排序。节点各自管理私有记录。共享包仅接收明确审阅的资料，不自动合并或复制节点库。
+The retrieval code can run as an offline Python application. It uses the same local access controls, exact revision checks, and ranking for shared searches. Each node manages its own private records. The shared package accepts only material that has undergone explicit review. It never merges or copies node stores automatically.
 
-## 构建和分发
+## Build and distribution
 
-可信构建方调用 agent_knowledge.sync.reader.build，传入尚不存在的目标目录、经过核对的包内模块名称到源文件与摘要的映射，以及批准的单行标题、逐行段落和查询别名。构建仅从指定源清单取文件。标题以井号和空格开头。文件读取按 8 KiB 分块计算摘要，并比较打开前后的身份与大小。知识资料不作为 Python 代码执行。
+A trusted builder calls `agent_knowledge.sync.reader.build` with three inputs.
 
-构建返回程序和目录摘要，写入 release.json。部署方通过独立可信渠道核对摘要和接收端真实文件，新版本使用独立目录。与包同目录的清单本身不能证明发布者身份。原始同步试点的存储、全量知识包、网络连接、运行时和权限配置不进入发布物。
+- A destination directory that does not yet exist.
+- A verified mapping from each module name in the package to its source file and digest.
+- Approved single-line headings, paragraphs supplied line by line, and query aliases.
 
-## 运行
+The builder reads files only from the specified source list. Headings begin with a hash sign followed by a space. The builder computes digests in 8 KiB chunks and compares file identity and size before and after opening each file. It never executes knowledge content as Python code.
+
+Record the program and directory digests returned by the build in `release.json`. The deployer must use an independent trusted channel to verify the digests against the actual files at the destination. Use a separate directory for each release. A manifest distributed alongside the package cannot establish the publisher's identity on its own. Exclude the original synchronization pilot's storage, full knowledge packages, network connections, runtime, and permission settings from the release.
+
+## Operation
 
 ~~~console
 python3 -I -X utf8 -B knowledge.pyz check
 python3 -I -X utf8 -B knowledge.pyz shared
 ~~~
 
-shared 从标准输入接收一份脱敏 JSON，使用[检索协议](agents.md)。没有匹配时不会转向个人库。该入口不开放初始化、提交、导出或自选数据根目录。check 只核对共享清单及资料，程序完整性由独立部署方验证。个人库仅在受信任的本地所有者环境下用 local 和 selected 访问，默认位置为当前用户主目录的 .agent-knowledge-system/private-v1。另有隔离策略的环境应由本地集成层固定定位。不要向业务会话传递所有者环境或本机数据。
+`shared` reads one redacted JSON object from standard input using the [retrieval protocol](agents.md). A search with no matches ends there. It never falls back to the private store. This entry point does not support initialization, submission, export, or a caller-specified data root. `check` verifies only the shared manifest and its contents. An independent deployer verifies program integrity.
 
-同一节点版本可反复按摘要核对，目标已存在即停止。接收结果不明时先核对原传输回执。归档、修订、对账由既有 Service 完成。打包示例与负面测试见 [test_node.py](../tests/test_node.py)。本工具没有扩大底层文件系统读写范围的能力。
+Use `local` and `selected` to access the private store only in a trusted local owner environment. The default location is `.agent-knowledge-system/private-v1` under the current user's home directory. If the environment has its own isolation policy, the local integration layer must set a fixed location. Never pass the owner environment or local data to task sessions.
+
+You can verify the same node release by digest as often as needed. Stop if the destination already exists. If delivery is uncertain, check the original transfer receipt first. The existing `Service` handles archiving, revisions, and reconciliation. See [test_node.py](../tests/test_node.py) for packaging examples and negative tests. The reader cannot extend the underlying file system's read or write permissions.

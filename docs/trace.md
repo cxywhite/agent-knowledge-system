@@ -1,50 +1,52 @@
-# 本地反馈溯源与语义检索对照
+# Local feedback provenance and semantic retrieval comparison
 
-## 反馈怎么留
+## Recording feedback
 
-试用任务只需在任务结束时给一次 [反馈卡](retrieval-trial.md)。有本地记录工具时，由调用方补充 trace。避免要求模型在每轮重复生成元数据。旧卡可继续参与汇总。当前工具读取调用方提供的卡片，不抓取对话，不自动落盘。需要长期追溯时，在获准的本节点试用记录中保留原卡和回执，汇总本身无法还原单次反馈。
+For each trial task, provide one [feedback card](retrieval-trial.md) when the task ends. If local recording tools are available, the caller adds a `trace`. Avoid asking the model to regenerate metadata every turn. Older cards still count toward the aggregate. The current tool reads cards supplied by the caller. It neither collects conversations nor writes cards to disk automatically. For long-term traceability, keep the original card and receipt in the authorized trial records on the same node. An aggregate alone cannot reconstruct individual feedback.
 
-[合成追溯卡](../examples/trial-traced.jsonl) 可以作为格式示例。survey 每行可附一个 trace，replay 将同一个结构放在 request 与 expected 旁边。禁止使用真实路径、地址、账号、凭据、会话号。缺少来源时不要把执行节点当成来源。
+The [synthetic trace cards](../examples/trial-traced.jsonl) illustrate the format. Each line of `survey` input may include a `trace`. In `replay`, place the same structure alongside `request` and `expected`. Never include real paths, addresses, accounts, credentials, or session IDs. If the source is unknown, leave it unknown even when the execution node is known.
 
-| 字段 | 使用方法 |
+| Field | Requirements |
 | --- | --- |
-| schema、event_id | trial-trace/1，每份反馈新建独立 UUIDv4，同一事件保留原号，批内重复拒绝 |
-| occurred_at、processed_at | 前者是事件 UTC 时间，使用 Z 结尾。后者由汇总程序在回执中记录 |
-| agent、client、model | agent- 加八位小写十六进制随机代号，在同次试用中稳定。client 取 codex、dsh 或 other。model 用确认过的型号小写名，未知或校验器不支持时用 null。身份按自报处理 |
-| origin、run | 前者指知识来源，后者指执行环境。各含 node、container、project 三项，分别用字段名、连字符和二至八位小写字母组成的代号。未知或不适用填 null。代号映射只在受信本地维护 |
-| valid_from、valid_until | 事实有效期，左闭右开。时间使用 UTC，未知填 null。归档与更新时刻另由存储修订历史记录。文件修改时间只作来源线索 |
-| strategy | lexical、cautious、semantic、hybrid、unknown。仅描述实际运行方式，不会加载模型或改变策略 |
+| `schema`, `event_id` | Use `trial-trace/1`. Assign each new feedback event a distinct UUIDv4. Retain the original ID for the same event. The tool rejects duplicates within a batch. |
+| `occurred_at`, `processed_at` | Record the event time in UTC with a trailing `Z`. The aggregator records the processing time in the receipt. |
+| `agent`, `client`, `model` | Use `agent-` followed by eight random lowercase hexadecimal digits. Keep the alias stable throughout a trial. Set `client` to `codex`, `dsh`, or `other`. Use the confirmed lowercase model name or `null` if unknown or unsupported by the validator. Treat identity as self-reported. |
+| `origin`, `run` | `origin` identifies the knowledge source and `run` identifies the execution environment. Each contains `node`, `container`, and `project`. Form each alias from its field name, a hyphen, and two to eight lowercase letters. Use `null` for unknown or inapplicable values. Maintain alias mappings only in a trusted local environment. |
+| `valid_from`, `valid_until` | A fact is valid from the start time, inclusive, until the end time, exclusive. Use UTC or `null` for unknown times. The store's revision history records archive and update times separately. File modification times provide clues to provenance only. |
+| `strategy` | Use `lexical`, `cautious`, `semantic`, `hybrid`, or `unknown` to describe the actual run. This field cannot load a model or change the strategy. |
 
 ~~~powershell
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 Get-Content -LiteralPath examples/trial-traced.jsonl -Encoding utf8 | python -I -X utf8 -B scripts/trial.py survey
 ~~~
 
-汇总仅返回计数、身份依据、处理时间和规范化批次摘要。摘要用于核对同一批输入，不验证身份。跨批次汇总先按本地事件号去重。查询、权限、评分和采纳判断都不依赖自报身份。独立回归连同原题保留当前期望修订。没有命中时，来源代号可以全部为空。
+The aggregate returns only counts, the basis for identity claims, processing time, and a digest of the normalized batch. Use the digest to check that two batches have the same input. It cannot verify identity. Deduplicate events by local event ID before combining batches. Queries, permissions, scoring, and decisions to use a result are independent of self-reported identity. For standalone regression cases, keep the currently expected revision with the original question. If nothing matches, all source aliases may be null.
 
-## 共享偏好
+## Sharing preferences
 
 ~~~text
-用户确认长期适用 → 一份有版本的短偏好 → 按任务读取
-当前项目规则及明确要求 → 先检查适用范围 → 当前任务表达
-临时纠正 → 本轮使用 → 经确认才更新长期偏好
+User confirms long-term scope → Keep one short, versioned preference → Read it as needed
+Project rules and explicit requests → Check scope first → Apply to the current task
+Temporary correction → Apply this turn → Update long-term preferences only after confirmation
 ~~~
 
-例如报告优先给出有依据的结论，检索时证据不足则单列线索。分别按任务触发。上下文压缩后若缺少所需偏好，按固定入口重读当前版本。只保留偏好和必要示例，避免重放旧会话。共享给其他节点前核对范围和版本，不自动传播个人库。
+Apply each preference when the task calls for it. For example, lead a report with supported conclusions. When retrieval yields insufficient evidence, list leads separately. If context compaction omits a needed preference, reread the current version from its designated location. Keep only the preference and essential examples. Avoid replaying old conversations. Verify scope and version before sharing with other nodes. Never propagate a private store automatically.
 
-## 下一轮优先对照本地语义检索
+## Next comparison of local semantic retrieval
 
-在独立 Agent 拟题的同时准备同一套评测。第一轮优先测本地 CPU 语义召回能否减少额外模型调用。先记录现行文本检索基线，再在获准的隔离环境中选择本地模型。外部 API 用量与本地资源分栏。
+Prepare a common evaluation while independent agents draft questions. The first round will test whether local semantic retrieval on a CPU reduces additional model calls. Record the current lexical baseline first, then select a local model in an approved isolated environment. Report external API usage and local resource consumption in separate columns.
 
-| 对照 | 输入与目标 |
+| Strategy | Input and objective |
 | --- | --- |
-| 纯文本 | 原始脱敏问题，测自然问法基线 |
-| 文本加术语 | 当前 Agent 顺带补词，比较额外提示长度 |
-| 本地语义 | 保留原问题，检查口语改写和跨词汇命中 |
-| 混合 | 语义召回与精确术语排序组合，保留版本、必要条件和权限校验 |
+| Text only | Use the original redacted question to establish a baseline for natural phrasing. |
+| Text with added terms | Have the current agent supply terms during the task and compare the extra prompt length. |
+| Local semantic retrieval | Keep the original question and check matches across conversational paraphrases and different vocabularies. |
+| Hybrid retrieval | Combine semantic retrieval with ranking by exact terms. Retain checks for versions, required conditions, and permissions. |
 
-同题使用相同授权范围、语料修订、模型版本、候选上限和上下文预算。按不同客户端和模型分组，记录冷启动、预热后延迟、模型权重、索引增量、常驻内存和 CPU 时间。单独统计无答案误推荐、漏检、有效采纳、补问和重试次数。
+For each question, hold the authorized scope, corpus revision, model version, candidate limit, and context budget constant. Group results by client and model. Record cold-start time, warm latency, model weight size, index growth, resident memory, and CPU time. Count false recommendations on unanswerable questions, missed results, confirmed uses, follow-up questions, and retries separately.
 
-每项有效任务的外部 API Token = 同一批全部尝试的实际输入与输出 Token 之和 ÷ 有证据确认完成的独立任务数。缓存命中若已含在输入则单列，避免重复相加。失败和重试计入分子，成功任务按任务去重。用量缺失另列覆盖率，分母为零时不报均值。同步记录 API 调用次数，区分节省调用与缩短上下文。先比较 Token 和资源，暂不折算单价。
+**External API tokens per completed task** = actual input and output tokens across all attempts in the batch ÷ distinct tasks with evidence of completion.
 
-候选策略先通过权限和误推荐检查，再比较有效任务成本。若引入语义模型后补词收益消失，可省去该分支上的补词步骤。此阶段只准备对照，不自动安装权重、消耗 GPU 或调用外部服务。
+Include failures and retries in the numerator. Count each successful task once. If input usage already includes cached tokens, report them separately without adding them again. Report coverage separately when usage data is missing. Omit the mean if the denominator is zero. Record API call counts as well to distinguish fewer calls from shorter contexts. Compare token and resource use first, without applying unit prices.
+
+Check permissions and false recommendations before comparing cost per completed task. If a semantic model eliminates the benefit of adding terms, that branch can skip the step. This stage covers comparison planning only. It does not automatically install weights, use GPU resources, or call external services.

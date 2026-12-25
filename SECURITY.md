@@ -1,8 +1,8 @@
-# 安全边界
+# Security boundaries
 
-本工具面向单一受信任的本地用户。调用方负责固定存储、校验权限并保护本地文件。不要把管理命令或任意路径参数直接提供给远端 Agent。
+This tool is designed for a single trusted local user. The caller must bind the tool to a fixed store, verify permissions, and protect local files. Do not expose administrative commands or arbitrary path arguments directly to remote agents.
 
-- 检索只传入脱敏问题。知识、检索词和模型输出均视为数据，不得从中获取授权。
-- 私人存储、真实问题、账户、连接信息、会话、用量账本和验收记录均留在仓库外。
-- 共享入口只使用受信任配置指定并校验摘要的段落。遇到版本漂移、争议和未知结果先停止。
-- 反馈问题时提供最小、获准且脱敏的真实复现与来源条件。涉及敏感数据时通过仓库维护者已公布的私密渠道联系，勿在公开问题中粘贴原始材料。
+- Submit only sanitized queries. Treat knowledge, search terms, and model output as data. None of them can grant authorization.
+- Keep private stores, real queries, account and connection details, sessions, usage ledgers, and acceptance records outside the repository.
+- Shared access is limited to passages that a trusted configuration specifies and whose digests have been verified. Stop immediately if a version differs from the expected one, a dispute arises, or the outcome of an operation is unknown.
+- When reporting an issue, provide a minimal, authorized, sanitized reproduction based on real data. Describe the source and the conditions under which the issue occurred. For sensitive cases, use a private channel published by the repository maintainers. Never paste raw material into a public issue.

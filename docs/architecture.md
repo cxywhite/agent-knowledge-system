@@ -1,25 +1,31 @@
-# 架构与数据边界
+# Architecture and data boundaries
 
 ~~~text
-命令行或受信任的本地适配器
-    ├── 检索 → 可见修订 → 候选 → 单条精读
-    ├── 提交 → 校验元数据 → 追加记录 → 更新索引
-    └── 维护提案 → 独立审阅 → 受控生效
+Command line or trusted local adapter
+    ├── Search → visible revisions → candidates → read one record in full
+    ├── Submit → validate metadata → append record → update index
+    └── Propose maintenance → independent review → controlled rollout
 ~~~
 
-| 源码目录 | 负责内容 |
+The [source tree](../src/agent_knowledge/) groups modules by responsibility.
+
+| Source directories | Responsibilities |
 | --- | --- |
-| cli | 命令行、标准输入输出 |
-| storage、records | 文件安全、提交历史、修订、恢复与维护 |
-| search、intake | 倒排索引、排序、精读、结构化断言比较 |
-| catalog、structure | 分类、多入口、拆分、合并与发布视图 |
-| tasks、usage | 任务工作集、导航、采用记录 |
-| metrics、adaptive | 用量汇总和有界策略调整 |
-| sync | 合成数据的离线同步模拟 |
+| `cli` | Command-line interface, standard input and output |
+| `storage`, `records` | File safety, commit history, revisions, recovery, and maintenance |
+| `search`, `intake` | Inverted index, ranking, full-text reads, and comparison of structured claims |
+| `catalog`, `structure` | Classification, multiple entry points, splits, merges, and publication views |
+| `tasks`, `usage` | Task working sets, navigation, and records of knowledge use |
+| `metrics`, `adaptive` | Usage summaries and policy adjustments within defined limits |
+| `sync` | Offline simulation of synchronization with synthetic data |
 
-[实现目录](../src/agent_knowledge/)按职责组织。存储目录带有物理位置和身份校验。迁移程序可以复制源码，复制活动数据库目录不会产生可直接使用的安装。旧版本、授权、工作集和计量账本各自需要核对。
+## Migration and recovery
 
-已有库应从原位置读取，正式迁移前核对权属、版本、导出范围及写入状态。恢复包仅进入新位置的隔离区。正式接管前保持单一写入入口。结果不明时按原 change_id 查询 status，避免重复提交。
+The system verifies the physical location and identity of the store directory. A migration tool can copy the source code. Copying a live database directory does not produce a working installation. Check prior versions, authorizations, working sets, and usage ledgers separately.
 
-- [技术来源与取舍](technical-sources.md) 统一记录官方链接、借鉴内容、适配、状态和验证依据。新增借鉴项目时在同一处补充。
-- [按需生长与跨领域检索](association-trial.md) 包含跨节点请求架构图、知识提炼示例、缓存说明和嵌入检索对照计划。
+Read existing stores in place. Before migration, verify ownership, version, export scope, and write activity. Restore recovery packages only into an isolated area at a new location. Keep a single write entry point until the formal handover. If the outcome of a change is unknown, query `status` with the original `change_id` to avoid a duplicate submission.
+
+## Related documentation
+
+- [Technical sources and design decisions](technical-sources.md) records official links, ideas adopted, adaptations, status, and verification evidence. Add new sources to the same document.
+- [On-demand growth and cross-domain retrieval](association-trial.md) includes a cross-node request diagram, examples of how to extract reusable knowledge, cache behavior, and a plan for comparing embedding-based retrieval methods.

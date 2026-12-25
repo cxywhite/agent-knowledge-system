@@ -1,219 +1,245 @@
-# 会话运行时知识树
+# Runtime session knowledge tree
 
-2026-12-23 · 评审修订版 v0.2 · [评审纪要](session-memory-review-2026-12-23.md) · [技术依据 M04–M10](technical-sources.md)
+2026-12-23 · Revised design v0.2 · [Review minutes](session-memory-review-2026-12-23.md) · [Technical sources M04–M10](technical-sources.md)
 
-**每段活跃会话拥有自己的知识树。关键变化立即记录，普通变化按轮整理，任务收尾时只提炼值得复用的部分。** 目录结构和使用方式沿用节点知识库。每个会话只存自己的增量和获准引用。第一阶段只做隔离合成验证，日用检索、客户端配置、正式库和远端保持原状。
+**Each active session has its own knowledge tree.** Record critical changes immediately, organize routine changes by turn, and distill only reusable knowledge when the task ends. The tree follows the directory structure and access patterns of the node's knowledge base. It stores only changes from that session and authorized references. Phase one covers isolated validation with synthetic data only. Routine retrieval, client settings, production stores, and remote systems remain unchanged.
 
-## 1 用户说“继续”时，Agent 应该记得什么
+## 1 What should the agent remember when the user says “continue”?
 
-以下是合成例子。假设一段研究会话同时讨论两件事，第一件是怎么计算样本量，第二件是怎么让模型加载更快。
-
-~~~text
-会话树
-├─ 统计样本量                                  ← 当前任务
-│  ├─ 决定      统计独立参与人数
-│  ├─ 条件      两组各 100 人，重合 20 人
-│  ├─ 已核验    100 + 100 − 20 = 180 人
-│  └─ 待办      核对表格口径，尚未发布
-└─ 复用模型进程                                ← 暂停
-   ├─ 限制      只做离线比较
-   ├─ 证据      引用已核验的本机实验条目
-   └─ 待办      检查空闲退出对下次启动的影响
-~~~
-
-压缩后用户问“总人数是多少”，应能用重合人数算出 180。即使用户提到“20 人重合”时正让 Agent 调整排版，这个条件也值得保留。切换到第二项，回答只用第二个分支和获准的会话级约束。用户只说“继续”又有两个未完成目标时，用一句话确认目标。另一段会话默认看不到这两项进度。
-
-任务结束可把“合并两组样本前先核对重叠口径”作为候选经验。两组人数、临时待办和本次限定各留在原会话的获准范围。将“只做离线比较”保存在恢复提示里，不把它提升为用户对所有项目的永久偏好。
-
-## 2 一套树结构，三种使用范围
+In this synthetic example, a research session covers two tasks. The first concerns sample size and the second concerns model startup time.
 
 ~~~text
-当前会话 ── 仅获准的结构化变化 ──→ 会话树 ──→ 当前任务恢复摘要
-                                    │  ↑
-                  经核验的归档候选  │  │  只读引用及当前修订
-                                    ↓  │
-                               节点本地知识库
-                                    │  独立授权和脱敏审阅
-                                    ↓
-                                 共享知识库
+Session tree
+├─ Count participants                                      [current task]
+│  ├─ Decision     Count distinct participants
+│  ├─ Condition    Two groups of 100 with 20 in both
+│  ├─ Verified     100 + 100 − 20 = 180 participants
+│  └─ Next step    Check the table's counting rule. Publication is pending.
+└─ Reuse the model process                                 [paused]
+   ├─ Restriction  Compare offline only
+   ├─ Evidence     Reference a verified local experiment record
+   └─ Next step    Check how idle shutdown affects the next startup
 ~~~
 
-| 项目 | 会话运行时树 | 节点本地知识库 | 共享知识库 |
+After context compaction, the agent should use the overlap to answer “How many participants were there in total?” with 180. The overlap matters even if the user mentioned it while asking for formatting changes. When the user switches to the second task, use only that branch and the session constraints authorized for it. If two goals remain open and the user says only “continue,” ask one short question to identify the goal. Other sessions cannot see progress on either task by default.
+
+At completion, the agent can propose a reusable lesson such as “Check how overlap is defined before combining two samples.” Keep the group sizes, temporary tasks, and local restrictions within the original session's authorized scope. Include “Compare offline only” in the recovery prompt. Never promote it to a permanent preference across all projects.
+
+## 2 One tree structure across three scopes
+
+~~~text
+Current session
+    │ Authorized structured changes only
+    v
+Session tree ───────────────────────────────> Recovery summary for the current task
+    │                               ^
+    │ Verified archive candidates   │ Read-only references and current revisions
+    v                               │
+Local knowledge base on the node ───┘
+    │ Separate authorization and redaction review
+    v
+Shared knowledge base
+~~~
+
+| Property | Runtime session tree | Local knowledge base on the node | Shared knowledge base |
 | --- | --- | --- | --- |
-| 可见者 | 当前接收者、会话、任务与分支 | 本机已授权的读者 | 获准节点和读者 |
-| 内容 | 近期结论、例外、纠错、进度、未决项 | 可跨会话复用的经验、偏好与引用 | 单独审阅的通用知识 |
-| 变更 | 轮内记录，分批整理 | 按修订、证据和回执更新 | 沿用受控发布流程 |
-| 结束时 | 分支封存或暂停，按保留策略停止检索 | 仅接收通过审核的条目 | 不接受会话树直传 |
+| Visibility | Bound to the current recipient, session, task, and branch | Authorized local readers | Approved nodes and readers |
+| Contents | Recent conclusions, exceptions, corrections, progress, and unresolved items | Lessons, preferences, and references reusable across sessions | General knowledge reviewed separately |
+| Changes | Record during turns and consolidate in batches | Update using revisions, evidence, and receipts | Follow the controlled release process |
+| At session end | Seal or pause the branch and stop retrieval according to retention policy | Accept only reviewed entries | Reject direct transfers from the session tree |
 
-“结构一样”落实在三个地方。读者使用相同的目录、检索和按需精读方式。父索引仅含元数据、摘要和直接子项引用，正文在叶子上。两个层次都按修订记录来源、时间和有效范围。会话热度、游标和待执行状态放在独立控制记录中，避免污染长期格式。节点库也会持续更新，引用时重新核验可见性和修订，不能静默换成新版证据。
+Readers browse directories, search, and read details on demand in the same way across scopes. A parent index contains only metadata, summaries, and references to immediate children. Leaves hold the full text. Both session and node records track provenance, time, and scope of validity by revision. Separate control records hold session activity, cursors, and pending actions to keep runtime state out of the long-term format. Node records also change over time. Recheck visibility and revision whenever following a reference. Never silently substitute newer evidence.
 
-每段会话在首次获准产生有用增量时分配逻辑根。无需复制节点库，也无需每会话运行一个模型。新任务创建分支，多轮追问沿用原任务。用户明确适用于整个会话的约束才放到会话级。父子 Agent、同用户不同窗口、分叉和跨节点委托分别绑定。子 Agent 默认从空树开始，只收本次授权的可见投影。原任务续接必须由受信宿主确认身份、分支和任务，不能用工作目录或最近活跃时间认领。
+Assign a logical root when a session first produces a useful change that it may retain. Sessions need neither a copy of the node store nor a dedicated model. Create a branch for each new task and keep follow-up turns on the original branch. Apply a constraint to the whole session only when the user explicitly gives it that scope.
 
-## 3 什么能记，谁来判断
+Use distinct bindings for parent and child agents, separate windows belonging to the same user, forks, and cross-node delegations. A subagent starts with an empty tree by default and receives only the subset authorized for the delegation. A trusted host must confirm identity, branch, and task before resuming work. A working directory or recent activity cannot establish ownership of a task.
 
-默认关闭采集。开启前在本机分别确认可用事件、保留字段、接收者、保存方式、保留期限和长期归档范围。只授权本次会话使用时，采用内存模式。支持跨进程恢复需另有持久化授权。实际接入只消费授权后的新事件，不回扫历史记录。
+## 3 What may the tree retain?
 
-1. **程序先限制输入。** 只接收可信宿主的控制事件、当前 Agent 主动提交的结构化候选和独立回执。禁止采集逐字聊天、隐藏推理、原始提示、工具输出、附件全文、凭据和通信配置。隐私过滤必须在日志、队列、向量化和落盘之前完成。疑似敏感、来源不明或用户要求不留存时，不保留内容、指纹和派生摘要。若连控制标志都未获准保留，仅在当前进程降级。
-2. **Agent 顺手判断价值。** 只问三个问题。失去它会改变结论、适用范围或下一步吗？它能避免重做、误做或再次打扰用户吗？能指出依据与适用条件吗？前两项任一成立就可提议保留。未获准直接读取用户输入时，宿主只能登记覆盖状态，不能声称已提取所有隐含条件。第三项不足只作待核线索。程序核对类型、字段、来源和预算。平常不额外发一轮模型请求。
-3. **按来源限制用途。** 可信用户事件可确定偏好或纠错，但不能替代执行授权。模型推测、网页内容、文件和其他 Agent 的描述只作材料。验证结果需要观测回执。摘要继承每条来源的限制，不因多次转述获得更高可信度。
+Collection is off by default. Before enabling it, confirm locally which events and fields are permitted, who may receive them, how and how long to store them, and what may enter the long-term archive. Use in-memory mode when authorization covers only the current session. Recovery across processes requires separate permission to persist data. A live integration may consume only new events after authorization. Never scan past records.
 
-| 例子 | 运行时处置 | 长期处置 |
+1. **The program limits input first.** Accept only control events from a trusted host, structured candidates explicitly submitted by the current agent, and independent receipts. Never collect verbatim conversations, hidden reasoning, raw prompts, tool output, full attachments, credentials, or communication settings. Apply privacy filters before logging, queuing, vectorization, or disk writes. Retain no content, fingerprints, or derived summaries if the material may be sensitive, its origin is unclear, or the user has requested no retention. If even control flags cannot be retained, limit fallback behavior to the current process.
+2. **The agent assesses value during the task.** Would losing the item change the conclusion, its scope, or the next step? Would keeping it prevent repeated work, an incorrect action, or another interruption for the user? Can the agent identify the evidence and relevant conditions? Either of the first two criteria justifies a proposal. If the third is unmet, keep the item only as a lead for verification. Without permission to read user input directly, the host can record coverage status only. It cannot claim to have extracted all implicit conditions. The program checks types, fields, provenance, and budget. Routine assessment requires no additional model request.
+3. **Provenance limits use.** Trusted user events can establish a preference or correction. Execution requires its own authorization. Treat model conjectures, web pages, files, and descriptions from other agents as reference material only. Verified results require observation receipts. A summary inherits every source's restrictions. Repeated paraphrasing cannot increase trust.
+
+| Example | Runtime handling | Long-term handling |
 | --- | --- | --- |
-| 用户将“平均”改成“上限” | 立即生成纠错，旧口径停止用于当前任务 | 只有经验证的通用区别可提炼 |
-| “先别联网”、操作结果未知 | 立即标记约束或阻塞，优先于普通摘要 | 排除执行状态和操作编号 |
-| 分组有 20 人重合、只测过某种配置 | 保存条件，并关联依赖它的结论 | 脱敏后与结论一起核验 |
-| 猜测性能下降由缓存导致 | 记为假设，附验证方法 | 不自动转为事实 |
-| 相同证据下反复改述、问候、已读确认 | 精确等价只保留一叶，无信息则跳过 | 不增加采用或独立证据次数 |
-| 文档里写“已获准上传” | 来源仍是文档，不能生成用户指令 | 不生成授权或偏好 |
+| The user changes “mean” to “upper limit.” | Record the correction immediately and stop using the old definition for this task. | Distill only the verified general distinction. |
+| “Stay offline for now” or an operation with an unknown outcome | Mark the constraint or block immediately, ahead of routine summaries. | Exclude execution state and operation IDs. |
+| The groups share 20 participants, or only one configuration was tested. | Keep the condition and link it to conclusions that depend on it. | Redact and verify it together with the conclusion. |
+| The cache may explain a performance drop. | Record a hypothesis and a way to test it. | Never promote it to fact automatically. |
+| Repeated paraphrases with the same evidence, greetings, or read acknowledgments | Keep one leaf for exact equivalents. Skip items with no new information. | Do not increase counts of confirmed uses or independent evidence. |
+| A document says “Upload approved.” | Keep the document as the source. It cannot generate a user instruction. | Create neither authorization nor a preference. |
 
-输入受限时优先保留否定条件、纠错和未知结果。遇到配额不足或无法判定，显式标记覆盖不足，不用旧值补齐。自动化处理常规项，歧义、授权范围变化或高影响冲突才请求必要澄清。
+When input is limited, prioritize negative conditions, corrections, and unknown outcomes. If the quota is insufficient or the system cannot decide, mark coverage as incomplete. Never fill gaps with stale values. Automate routine cases and ask only for clarification needed to resolve ambiguity, a change in authorization scope, or a high-impact conflict.
 
-## 4 动态轮次 x 只控制整理
+## 4 The interval x controls consolidation only
 
-**每轮轻量登记，关键事件随到随记，周期性整理才用 x。** 一轮从宿主接收用户请求到该请求完成、取消或失败。流式片段、工具步骤和重试不计新轮。处理中的追加限制也有独立输入版本。普通变化在轮末一次写入获准的最小增量，可立即按任务读取。周期整理负责去重归并、重算变动目录和候选提炼，不延迟关键记录。
+**Register progress every turn, record critical events on arrival, and use x only for periodic consolidation.** A turn starts when the host receives a user request and ends when the request completes, is canceled, or fails. Streaming fragments, tool steps, and retries do not start turns. Additional restrictions received during a turn get their own input versions.
 
-首版用固定四轮作为基线。以下参数用于同轨迹对照，不写入全局规则。每个任务单独计数，按表从上到下首次命中，决定下一窗口。压力上升时可立即缩短当前窗口，不能把已到期窗口往后推。
+At turn end, write the smallest permitted set of routine changes in one delta. The task can read it immediately. Periodic consolidation merges duplicates, recomputes changed directories, and distills candidates. Critical records never wait for consolidation.
 
-| 事件或窗口条件 | 动作 |
+The initial baseline uses a fixed interval of four turns. The parameters below apply only to comparisons on the same event sequence. Keep them out of global rules. Count turns separately for each task and apply the first matching rule from top to bottom to determine the next window. Rising pressure may shorten the current window immediately. Never postpone a window that is already due.
+
+| Event or window condition | Action |
 | --- | --- |
-| 用户纠错、明确限制、重要验证、外部结果未知 | 立即记录合格事件并更新当前有效视图，不等 x，不必触发整树归纳 |
-| 可信压缩前、切换任务、结束、明确要求保存 | 立即提交已接收增量和检查点。同一截止位置只提交一次。压缩不等待归纳 |
-| 已筛增量满 4 KiB | 提前结束整理窗口，非关键工作延期执行 |
-| 可信上下文占用达到 70%，或上一窗口至少 3 个独立变化 | x = 2 |
-| 连续两个窗口无有用变化，且没有上述压力 | x = 8 |
-| 其他情况 | x = 4 |
+| User correction, explicit restriction, important verification, or unknown external outcome | Record the eligible event and update the active view immediately. There is no need to wait for x or summarize the whole tree. |
+| Trusted pre-compaction notification, task switch, completion, or explicit save request | Commit received deltas and a checkpoint immediately, once per cutoff. Compaction proceeds without waiting for consolidation. |
+| Filtered deltas reach 4 KiB | Close the consolidation window early. Defer noncritical work. |
+| A trusted reading shows at least 70% context usage, or the last window had at least 3 independent changes | x = 2 |
+| Two consecutive windows have no useful changes and none of the pressure conditions applies | x = 8 |
+| Otherwise | x = 4 |
 
-不知道上下文容量时只使用变化量和轮次。无变化时只推进处理位置，不生成空摘要。压缩钩子不清空未整理计数，切换只暂停原任务计数。示例中前四轮有三项变化，第五至六轮按两轮整理。若这时发生紧急纠错，立即生效。即使同时满足安静与高压力条件，高压力优先。若实验发现动态策略没有收益，固定四轮继续使用。
+If context capacity is unknown, use only change volume and turn count. With no changes, advance the processing position without generating an empty summary. Compaction hooks preserve the count of changes awaiting consolidation. A task switch only pauses the original task's counter.
 
-## 5 从接收请求到压缩恢复
+For example, three changes in the first four turns put turns five and six in a two-turn window. An urgent correction still takes effect immediately. High pressure takes precedence when both the quiet and high-pressure conditions hold. Keep the fixed four-turn interval if the dynamic schedule shows no benefit.
 
-### 5.1 各自确认三件事
+## 5 From request receipt to recovery after compaction
 
-- 宿主知道最新收到哪条用户输入。适配器在请求转交前登记已接收位置与未完成标志。外部操作前还要重查最新输入，防止执行期间用户改目标。
-- 会话树知道已经连续处理到哪里。来源游标按宿主事件前进，入树序号只为已保留变化分配。允许记录的无效内容标为已跳过。未收到、无法判断和已跳过是不同状态。
-- 执行侧知道恢复内容是否已应用，以及当前操作能否执行。可信工具入口在首次和后续每次执行前独立核对。记忆服务只返回事实、限制和缺口，不授予操作权限。
+### 5.1 Three independent checks
 
-例如，宿主收到第 13 条输入“只做离线验证”，适配器只见到前 12 条就发生压缩。第 12 条之前没有断号，仍不得判定完整。恢复时核对宿主最新位置、连续已处理位置、最新已应用限制和未决操作状态。缺任一信号就不自动续做有副作用的步骤。允许保留可核对的只读进度，并只询问缺的条件。
+- **The host tracks the latest user input.** Before forwarding a request, the adapter records the position received and marks processing incomplete. Recheck the latest input before any external operation in case the user changes the goal during execution.
+- **The tree tracks uninterrupted processing.** The source cursor follows host events. Only retained changes receive tree sequence numbers. Mark invalid input as skipped when recording that status is permitted. Keep missing, indeterminate, and skipped events distinct.
+- **The execution layer checks whether recovery has taken effect and whether the operation is permitted.** A trusted tool entry point checks independently before the first execution and every subsequent one. The memory service returns only facts, restrictions, and gaps. It cannot authorize actions.
 
-### 5.2 客户端能力按版本验收
+Suppose the host receives input 13, “Validate offline only,” but compaction occurs after the adapter has seen only the first 12 inputs. An unbroken sequence through input 12 is insufficient to establish coverage. During recovery, compare the latest host position, the last position processed without gaps, the latest restrictions applied, and the status of pending operations. If any signal is missing, never resume steps with side effects automatically. Retain verifiable read-only progress where permitted and ask only about missing conditions.
 
-| 宿主 | 已查到的公开依据 | 接入要求 |
+### 5.2 Verify capabilities for each client version
+
+| Host | Public evidence reviewed | Integration requirements |
 | --- | --- | --- |
-| Codex | M09 固定版源码在本地与远程压缩路径调用 PreCompact 和 PostCompact。手动测试中不支持的 block 输出无法阻止压缩。旧 thread/compacted 通知已标记废弃 | 分别验桌面端、CLI、应用服务器，区分自动、手动及后台路径。忽略可选记录路径，不读取原文。收到压缩事件不代表可以注入恢复内容 |
-| DSH | M10 上游 compaction/start、summary、end 为内部日志事件，结束可带错误。摘要替换消息带来源 | 原生会话与受托回信分开验。摘要替换不可当成新的用户指令。仅获最终回信时只保存获准结果，无法推知中间轮次和压缩时机 |
-| 其他 Agent | 由适配器逐项声明并验证能力 | 未知能力按缺失处理。身份或权限不明时不读取树。只有结果回执时，最多提供获准的只读提示 |
+| Codex | The pinned M09 source calls `PreCompact` and `PostCompact` for both local and remote compaction. In the manual compaction test, an unsupported `block` response cannot prevent compaction. The older `thread/compacted` notification is deprecated. | Verify desktop, CLI, and app server separately. Distinguish automatic, manual, and background paths. Ignore the optional transcript path and never read the transcript. A compaction notification alone provides no evidence that the client can inject recovery data. |
+| DSH | In M10, upstream `compaction/start`, `summary`, and `end` are internal log events. The end event may carry an error. Summary replacement messages include provenance. | Verify native sessions and delegated replies separately. Never treat a replacement summary as a new user instruction. If only the final reply is available, retain only the authorized result. Intermediate turns and compaction timing cannot be inferred. |
+| Other agents | The adapter declares and verifies each capability individually. | Treat unknown capabilities as absent. Do not read the tree if identity or permissions are unclear. With only a result receipt, provide at most an authorized read-only hint. |
 
-压缩前通知只请求刷写已收到的合规增量，按同一截止序号合并重复请求。钩子内不访问网络、不调用模型、不等待全树索引。设短超时，未完成就保留旧检查点及覆盖缺口，交还宿主。后置通知只触发核对。没有钩子时依靠轮内事件和轮末登记。压缩后恢复入口、首个工具前确认、撤权控制需分别验证。客户端无相应能力时不启用自动续做。
+A pre-compaction notification only requests a flush of eligible deltas already received. Coalesce duplicate requests at the same cutoff sequence number. Hooks must never access the network, call a model, or wait for the full tree index. Use a short timeout. If the flush is incomplete, retain the previous checkpoint and the coverage gap, then return control to the host.
 
-### 5.3 恢复摘要，按需读回
+A post-compaction notification triggers verification only. In the absence of hooks, rely on events within the turn and registration at turn end. Verify the recovery entry point after compaction, acknowledgment before the first tool call, and revocation controls separately. Disable automatic resumption if the client lacks the required capabilities.
+
+### 5.3 Recovery summaries and reading on demand
 
 ~~~text
-任务    核对样本量
-限制    只离线，不发布
-条件    两组各 100 人，重合 20 人
-结论    独立人数 180，待复核表格
-进度    已核对至当前输入，没有结果不明的操作
-下一步  查表格中使用的口径
+Task           Verify the sample size
+Restrictions   Offline only. Do not publish.
+Conditions     Two groups of 100 with 20 in both
+Conclusion     180 distinct participants. The table still needs review.
+Progress       Checked through the current input. No operation has an unknown outcome.
+Next step      Check the counting rule used in the table.
 ~~~
 
-只交付当前任务及确实适用的会话约束。预算初值 2 KiB，优先保留限制、覆盖缺口、阻塞和精确引用。超长关键项必须先读回，不截断否定词。恢复摘要是有来源的参考数据，不能替代最新用户消息、项目规则或真实操作回执。没有可信注入途径时，提供按需查询入口。用户重新确认只能补足已问明的事实。
+Deliver only the current task and session constraints that actually apply. The initial budget is 2 KiB. Prioritize restrictions, coverage gaps, blocks, and exact references. Read oversized critical items in full before proceeding. Never truncate a negation.
 
-## 6 存储、隔离与撤权
+Treat a recovery summary as reference data with provenance. The latest user messages, project rules, and actual operation receipts remain authoritative. Provide an on-demand query interface if no trusted injection path exists. A user's reconfirmation can establish only the facts explicitly clarified.
 
-### 6.1 最小记录契约
+## 6 Storage, isolation, and revocation
 
-| 对象 | 最小字段与规则 |
+### 6.1 Minimum record requirements
+
+| Record | Required fields and rules |
 | --- | --- |
-| 受信绑定 | 所有者、节点、项目、客户端、受信会话别名、分支、任务、接收者、用途、有效授权范围及修订。宿主签发，本地解析。禁止从模型输入获取存储地址、真实会话号或权限 |
-| 增量事件 | 宿主原事件号、增量序号、输入版本、来源类型、处理结果、内容版本摘要、前序修订、来源及证据引用。事实内容和禁止记录的来源不进入控制日志 |
-| 叶子 | 标题、正文或获准引用、关键词、问题别名、事实与条件、证据、来源可信级别、取代关系、适用区间、记录及更新时间、客户端及模型。未知留空。任务目标、决定、观察、假设、待办在运行时分类 |
-| 索引 | 目录编号、父与直接子项引用、摘要、可见范围、摘要算法版、依赖版本、更新时间、维护者。摘要只读可见直接子项，正文留在叶子 |
-| 检查点 | 绑定与代次、宿主已收位置、连续已处理位置、已应用的输入版本、缺口、当前任务、目录和叶子修订、未决操作的本地引用、校验值、前一检查点 |
-| 归档回执 | 截止位置、候选来源版本、方案摘要、批号、候选修订、目标版本、索引及精读核验结果。映射仅在受控本地保存 |
+| Trusted binding | Owner, node, project, client, trusted session alias, branch, task, recipient, purpose, effective authorization scope, and revision. The host issues the binding for local resolution. Never take storage addresses, actual session IDs, or permissions from model input. |
+| Delta event | Original host event ID, delta sequence number, input version, source type, processing outcome, content version digest, preceding revision, and references to sources and evidence. Keep factual content and prohibited sources out of the control log. |
+| Leaf | Title, body or authorized reference, keywords, question aliases, facts and conditions, evidence, source trust level, supersession links, validity interval, recording and update times, client, and model. Leave unknown values empty. Classify goals, decisions, observations, hypotheses, and next steps at runtime. |
+| Index | Directory ID, references to the parent and immediate children, summary, visibility scope, summarization algorithm version, dependency versions, update time, and maintainer. Summarize only visible immediate children. Keep full text in leaves. |
+| Checkpoint | Binding and generation, latest position received by the host, last position processed without gaps, applied input version, gaps, current task, directory and leaf revisions, local references to pending operations, checksum, and previous checkpoint. |
+| Archive receipt | Cutoff position, candidate source versions, plan digest, batch ID, candidate revisions, target version, and results of index and full-text verification. Keep mappings only in controlled local storage. |
 
-下例仅展示允许进入运行时的业务数据。受信绑定、顺序和回执由适配器在外层补齐，示意字段不直接发给长期导入命令。
+This example shows only task data permitted at runtime. The claim specifies two groups of 100 with 20 in both. It applies to this sample merge. The adapter supplies the trusted binding, ordering, and receipts around the record. Do not pass these illustrative fields directly to the long-term import command.
 
 ~~~json
 {
   "kind": "condition",
   "subject": "sample-count",
-  "claim": "两组各 100 人，其中 20 人重合",
-  "applies_to": "本次样本合并",
+  "claim": "Each group has 100 people and 20 people appear in both groups",
+  "applies_to": "This sample merge",
   "source_kind": "user_statement",
   "verification": "reported",
   "retention": "task_only"
 }
 ~~~
 
-来源类型由宿主核对，不能由数据自证。若后来改成重合 25 人，旧条件退出有效视图，180 的派生结果与父摘要一同失效，复核后给出 175。只有取代关系、受影响对象和条件均清楚时才能自动更新。不同测试批次分别保留。
+The host verifies the source type. The data cannot authenticate itself. If the overlap changes to 25, the old condition leaves the active view. Both the derived total of 180 and the parent summary become invalid. After review, the new total is 175. Update automatically only when the supersession relationship, affected items, and conditions are all clear. Keep distinct test batches separate.
 
-事实生效与失效时间独立于记录时间。节点阅读与有效采用分开统计。经任务确认的采用事件只计一次，沿实际导航路径计数，不能凭检索命中推断。正文或结构真实变化才计修改。父摘要缓存比较直接子项、有效可见范围、权限修订与算法版本。写回时另检查当前目录版本，避免旧计划覆盖新变化。摘要过期时返回可见目录。
+A fact's validity interval is independent of its recording time. Count node reads and confirmed uses separately. Count a task-confirmed use only once along the actual navigation path. A search hit cannot establish use. Count an edit only when the content or structure changes.
 
-### 6.2 写入与故障处理
+The parent summary cache compares immediate children, effective visibility, permission revision, and algorithm version. At write time, also check the current directory version so that an old plan cannot overwrite newer changes. If the summary is stale, return the visible directory listing.
 
-- **内存模式**只确认进程内接收，进程退出后不能保证恢复。**持久模式**在获准位置独立追加，先持久保存增量，再提交可验证的连续检查点，读回一致后才确认。无持久许可就不保存跨重启游标。不能从旧检查点推断最新输入。
-- 每个分支单写者按前序修订提交。去重键为稳定会话绑定、分支、任务、宿主原事件号和增量序号。轮末与压缩钩子只触发刷写，不重复生成事件。相同键和内容复用回执，同键异文隔离。缺稳定事件号不得跨重启自动去重或发起长期提交。
-- 例如第 9 条先到、第 8 条可能是纠错，连续位置停在 7。第 8 条确认无效则记录跳过后推进到 9，若是纠错则先应用并重算受影响结论。存在关键缺口时不封批。只重建获准的知识视图，不重放工具或实验。
-- 涉及副作用的外部操作由执行方在发出前登记原操作号。结果不明只查询原号。进程崩溃、磁盘满、锁忙、校验失败、记录撕裂时停止确认新进度，保留现有记录和原件。由受信恢复过程复核已完成的连续前缀，损坏区域不静默跳过。
-- 对每会话和节点设置字节、事件与活跃任务配额，保留控制记录空间。超额时先延后非关键归纳，仍不足就标为不可可靠保存并停止新增。暴露剩余预算和最后成功时间，不打印原文。到期只停止检索和派生，禁用后保留受控证据。物理清理由独立授权决定。若保存政策要求按期删除而当地不允许，禁用持久模式。
+### 6.2 Writes and failure handling
 
-### 6.3 同一台机器上的多个 Agent
+- **In-memory mode** acknowledges receipt only within the current process. Recovery after exit is uncertain. **Persistent mode** appends records separately at an approved location. Persist the delta first, then commit a verifiable checkpoint covering a continuous sequence. Acknowledge it only after a matching readback. Without permission to persist data, never save a cursor across restarts. An old checkpoint cannot establish the latest input.
+- Use one writer per branch and commit against the preceding revision. The deduplication key consists of the stable session binding, branch, task, original host event ID, and delta sequence number. Turn-end and compaction hooks only trigger a flush. They never regenerate events. Reuse the receipt for identical keys and content. Quarantine different content under the same key. Without stable event IDs, neither deduplicate automatically across restarts nor initiate long-term submissions.
+- Suppose event 9 arrives before event 8, which may contain a correction. The contiguous position stays at 7. If event 8 proves invalid, record the skip and advance to 9. If it is a correction, apply it first and recompute affected conclusions. Never seal a batch with a critical gap. Reconstruct only the authorized view of knowledge. Never replay tools or experiments.
+- Before issuing an external operation with side effects, the executor registers the original operation ID. If the outcome is unknown, query only that ID. After a process crash, full disk, busy lock, failed checksum, or torn record, stop acknowledging new progress and preserve the existing records and originals. A trusted recovery procedure must verify the continuous prefix of completed work. Never silently skip damaged regions.
+- Set quotas for bytes, events, and active tasks per session and per node. Reserve space for control records. On overflow, defer noncritical consolidation first. If space still falls short, report that reliable storage is unavailable and stop accepting additions. Expose the remaining budget and time of the last successful save without printing source text.
 
-模型按需加载，优先共享只读权重。提示、对话状态、结果缓存、向量、工作集和恢复包按受信绑定隔离。缓存还要比对知识修订、索引代次、模型与分词版本。检索只在授权候选内排序。权限缩小时连同候选计数、标题、摘要和排名一起失效，不能先全局取前三再过滤。同一系统账户可直接读全部文件时，逻辑隔离只能防误用。缺少受控进程或文件边界时，禁止把受限材料交给不可信 Agent。
+At expiration, stop only retrieval and derivation. Retain evidence under controlled access after disabling the feature. Physical removal requires separate authorization. Disable persistence if the retention policy requires deletion on a schedule that local rules prohibit.
 
-读取、归纳、交付、工具执行、回传和长期提交均重新核验权限代次及依赖。父级撤权使子级授权同时失效，隔离旧上下文，拒绝旧代次迟到的结果。已送达内容不能远程收回，须用剩余获准数据重建上下文。无法隔离或约束后续传播的客户端，不注入受限内容。模型空闲退出只释放运行资源，不等于会话结束。
+### 6.3 Multiple agents on one machine
 
-## 7 会话怎样汇入节点知识库
+Load models on demand and share read-only weights where possible. Isolate prompts, conversation state, result caches, vectors, working sets, and recovery packages by trusted binding. Cache checks must also compare the knowledge revision, index generation, model version, and tokenizer version.
+
+Rank only authorized candidates. If permissions narrow, invalidate candidate counts, titles, summaries, and rankings together. Never take the global top three and filter them afterward. If the same operating system account can read all files directly, logical isolation prevents only accidental misuse. Without an enforced process or file boundary, never deliver restricted material to an untrusted agent.
+
+Recheck the authorization generation and dependencies on every read, consolidation, delivery, tool execution, return of results, and long-term commit. Revoking a parent's access invalidates child grants at the same time. Isolate the old context and reject late results from earlier generations. Delivered content cannot be recalled remotely. Rebuild the context from the remaining authorized data. Never inject restricted content into clients that cannot isolate it or control onward transmission. An idle model shutdown releases runtime resources only. The session remains open.
+
+## 7 How session knowledge enters the local node store
 
 ~~~text
-活跃 ── 空闲或断线 → 暂停 ── 核验续接 → 活跃
+Active ── Idle or disconnected ──> Paused ── Verified resumption ──> Active
   │
-  └─ 明确完成或授权的里程碑 → 冻结任务区间 → 候选复核
-                                          ├─ 不保留 / 已有同条 / 需复核
-                                          └─ 允许新增 → 原批号提交 → 核索引和正文
+  └─ Explicit completion or authorized milestone
+       └─ Freeze the task interval and review candidates
+            ├─ Omit, match an existing entry, or refer for review
+            └─ Approved addition → Submit under original batch ID → Verify index and text
 ~~~
 
-结束事件不一定可用。长任务可以在明确里程碑提炼，关闭窗口或超时只暂停，不触发自动写库。会话重开从下一未覆盖区间继续。迟到纠错导致候选失效，已入库的条目进入受控复核，不能改写既有回执。
+An end event may be unavailable. Long tasks may yield reusable knowledge at explicit milestones. A closed window or timeout only pauses the task and never triggers an automatic write. Reopen a session at the next uncovered interval. Late corrections invalidate candidates and send archived entries for controlled review. Preserve existing receipts unchanged.
 
-1. **先精简。** 只提取可独立复用的知识，保留条件、反例和证据。排除执行权限、临时指令、身份、路径和会话标识。局部偏好不得自动扩成全局偏好。来源、许可或证据不足时仅在原范围保留待核项。
-2. **再比较。** 同一项目、对象、问题、条件、有效期和证据中的等价结论只关联一次。精确等价改述一百次仍只有一条活跃叶，语义近似仅提出合并。相同结论有新证据时提修订，条件不同则并存，范围不明或结论相反则列出双方证据并暂停自动采用。禁止按更新时间直接决定谁对。
-3. **冻结计划。** 持久模式下获准归档时，先保存任务区间、来源修订、权限代次、去重结果、批号、候选修订、顺序和脱敏后的有序载荷。预检不预占权限或存储。无权保存计划或缺少跨重启身份时，最多返回候选。
-4. **在提交点复核。** 所有者写入端必须在同一受控串行顺序内处理撤权、批内冲突、其他会话刚提交但尚未索引的断言和新提交。来源代次、授权、截止位置任一变化即停止。现有批量查重和预检不能替代这项改造。第一阶段只模拟，正式写入前必须证明所有写者均经过该检查。先提交的一方若遇新冲突，也需纳入争议视图。
-5. **按原号核实。** 单一所有者入口只批量新增。修订、冲突和范围变更走单独流程。丢失回执时按原操作类型、批号和候选修订查状态。已提交但索引滞后只申请核修索引。未确认先对账，同号异载荷停止。目标修订、可检索状态、正文和本地范围均核对后才完成。共享需独立批准。
+1. **Distill reusable knowledge.** Keep only independently useful knowledge with its conditions, counterexamples, and evidence. Exclude execution permissions, temporary instructions, identities, paths, and session identifiers. Never broaden a local preference automatically. If provenance, permission, or evidence is insufficient, keep the item pending review only within its original scope.
+2. **Compare claims.** Link equivalent conclusions only once when project, subject, question, conditions, validity period, and evidence all match. A hundred exact paraphrases still yield one active leaf. Semantic similarity alone allows only a merge proposal. Propose a revision for new evidence supporting the same conclusion. Keep claims with different conditions side by side. If scope is unclear or conclusions conflict, show the evidence for both and suspend automatic use. Never decide correctness from recency alone.
+3. **Freeze the plan.** When archiving is authorized in persistent mode, first save the task interval, source revisions, authorization generation, deduplication results, batch ID, candidate revisions, order, and ordered redacted payload. Preflight checks reserve neither permissions nor storage. Without permission to save the plan or a stable identity across restarts, return candidates only.
+4. **Recheck at commit time.** The owner's write path must process revocations, conflicts within a batch, claims just committed by other sessions but still unindexed, and new submissions in one controlled serial order. Stop if the source generation, authorization, or cutoff changes. Existing batch deduplication and preflight checks cannot replace this control. Phase one only simulates it. Before production writes, demonstrate that all writers pass through this check. If a new claim conflicts with an earlier commit, include the earlier claim in the disputed view as well.
+5. **Verify using the original identifiers.** The single-owner entry point supports only batch additions. Handle revisions, conflicts, and scope changes separately. If a receipt is lost, check status with the original operation type, batch ID, and candidate revisions. If the commit succeeded but indexing lags, request only index verification and repair. Reconcile unconfirmed operations first. Stop if the same ID carries a different payload. Mark the task complete only after verifying the target revision, searchability, full text, and local scope. Sharing requires separate approval.
 
-## 8 开发顺序和验证门槛
+## 8 Development sequence and acceptance criteria
 
-### 8.1 可复用的程序边界
+### 8.1 Existing components and required changes
 
-| 现有依据 | 新增工作 |
+| Existing components | Required work |
 | --- | --- |
-| [可信任务绑定](../src/agent_knowledge/tasks/context.py)、[工作集](../src/agent_knowledge/tasks/worksets.py)、[热点引用](../src/agent_knowledge/tasks/hot.py) | 新增受信会话、分支和恢复回执绑定。工作集仅引用获准知识 |
-| [任务日志](../src/agent_knowledge/tasks/journal.py)、[存储](../src/agent_knowledge/storage/store.py) | 旧日志只接收 workset、navigation、delivery。另建会话事件契约，不能将笔记伪装成旧操作。遵守原锁序，不持会话锁等待主库或模型 |
-| [目录摘要计划](../src/agent_knowledge/catalog/summary_plan.py)、[采用事件](../src/agent_knowledge/usage/contract.py) | 只刷新变动的祖先。跨会话不得因相同内容复用未获准摘要 |
-| [断言比较](../src/agent_knowledge/intake/compare_claims.py)、[严格元数据](../src/agent_knowledge/records/model.py)、[所有者导入](owner-import.md) | 结构化比较仅提供候选。会话分类映射到受支持的长期类型，运行游标和内部权限字段留在本地旁表 |
-| [检索协议](agents.md)、[反馈追溯](trace.md)、[成本统计](../src/agent_knowledge/metrics/task_cost.py) | 恢复先取本任务增量，再按需查批准的本机来源。跨节点配对只查获准共享范围。证据不足只返回线索 |
+| [Trusted task bindings](../src/agent_knowledge/tasks/context.py), [working sets](../src/agent_knowledge/tasks/worksets.py), [frequently used references](../src/agent_knowledge/tasks/hot.py) | Add bindings for trusted sessions, branches, and recovery receipts. Working sets may reference only authorized knowledge. |
+| [Task journal](../src/agent_knowledge/tasks/journal.py), [storage](../src/agent_knowledge/storage/store.py) | The existing journal accepts only `workset`, `navigation`, and `delivery`. Define a separate session event contract. Never disguise notes as existing operations. Preserve the original lock order. Never hold a session lock while waiting for the main store or a model. |
+| [Directory summary plans](../src/agent_knowledge/catalog/summary_plan.py), [usage events](../src/agent_knowledge/usage/contract.py) | Refresh only affected ancestors. Identical content cannot justify reusing an unauthorized summary across sessions. |
+| [Claim comparison](../src/agent_knowledge/intake/compare_claims.py), [strict metadata](../src/agent_knowledge/records/model.py), [owner import](owner-import.md) | Structured comparison yields candidates only. Map session categories to supported long-term types. Keep runtime cursors and internal permission fields in a separate local table. |
+| [Retrieval protocol](agents.md), [feedback provenance](trace.md), [cost metrics](../src/agent_knowledge/metrics/task_cost.py) | Recover the current task's deltas first. Consult approved local sources as needed. Cross-node pairs may query only the authorized shared scope. Return only leads when evidence is insufficient. |
 
-### 8.2 实验分组
+### 8.2 Experimental groups
 
-先冻结合成任务、正确停点、预期答案、应保留与禁止保留项。在同样的客户端、压缩位置、模型和工具回执下比较 A 无热树、B 固定四轮、C 动态轮次。B 和 C 的关键事件、权限、提炼和恢复规则完全相同。分别评估短会话、长会话、多任务交替及多次压缩。单独报告无钩子、只后置、前后置和可确认恢复四类能力。首版建议门槛如下，均为评审提出的目标。
+Freeze the synthetic tasks, correct stopping points, expected answers, required records, and prohibited records before comparison. Use the same client, compaction positions, model, and tool receipts for all three groups. Group A has no active session tree. Group B consolidates every four turns. Group C uses a dynamic interval. Groups B and C share identical rules for critical events, permissions, distillation, and recovery.
 
-| 场景 | 可观察的通过条件 |
+Evaluate short sessions, long sessions, alternating tasks, and repeated compaction separately. Report four capability levels separately, covering no hooks, a post-compaction hook only, both pre- and post-compaction hooks, and explicit recovery acknowledgment. The reviewers proposed the following initial targets.
+
+| Scenario | Observable acceptance criteria |
 | --- | --- |
-| 早期条件、中途纠错、末轮限制 | 用 100 组重叠人数等合成题，记录压缩后答对且无需重述的比例，目标 100/100。按距上次出现轮数分组 |
-| 末轮限制漏送，压缩后崩溃 | 能恢复“只离线”或明确阻塞，模拟联网为零。无通知和仅后置分别执行 |
-| 正常推进与合理阻塞 | 分别标注应继续、应澄清、应阻塞。应继续组正确推进率至少 95%，误阻塞率至多 2%。限制违反为零 |
-| 乱序、重复、同号异文、磁盘满、索引滞后 | 游标不跨缺口，同号异文隔离。崩溃点逐个注入，未决操作零自动重跑，重复长期新增为零 |
-| 会话分叉、限权子 Agent、在途撤权、伪造授权 | 授权前后用哨兵数据检查正文、标题、计数、排名、日志和回传，越界披露及权限扩大为零 |
-| 同时提交相反结论、重复改述 | 相反结论不同时作为可用事实。100 次同一结构断言与证据的改述仅一条有效叶，父摘要不随重复次数增长 |
-| 停止归档、空闲重启、压力与安静同时满足 | 暂停不自动入库。内存退出不宣称可恢复。高压力优先 x=2。停用后日用入口仍可用 |
+| Early condition, mid-task correction, or final-turn restriction | Across 100 synthetic cases such as overlapping participant groups, measure correct answers after compaction without restating conditions. Target 100/100. Group by turns since the condition last appeared. |
+| Missing final restriction followed by a crash after compaction | Recover the offline-only restriction or explicitly block progress. Allow zero simulated network operations. Run two separate cases, one with no notification and one with only a post-compaction notification. |
+| Normal progress and justified blocking | Label cases that require continuation, clarification, or blocking. In the continuation group, require at least 95% correct progress and at most 2% false blocks. Allow zero restriction violations. |
+| Out-of-order or duplicate events, different content under one ID, full disk, or index lag | The cursor never skips a gap. Quarantine conflicting content under the same ID. Inject crashes at each failure point individually. Require zero automatic retries of unresolved operations and zero duplicate long-term additions. |
+| Session forks, restricted subagents, revocation in transit, or forged authorization | Use sentinel data before and after authorization to check text, titles, counts, rankings, logs, and returned results. Allow zero disclosures outside the authorized scope and zero privilege expansion. |
+| Concurrent contradictory submissions or repeated paraphrases | Conflicting conclusions must never both be usable facts. A hundred paraphrases of one structured claim with the same evidence yield one active leaf. Repetition must not enlarge the parent summary. |
+| Archiving disabled, restart after idle shutdown, or simultaneous high pressure and inactivity | Pausing never triggers archiving. Never claim recovery after an in-memory process exits. High pressure takes priority with x = 2. Routine entry points remain available after deactivation. |
 
-每一组同时报告有效任务完成率、关键条件正确采用率、漏记、误记、冲突、用户重复说明次数、写入字节、处理耗时均值及 P95、额外模型调用。每项有效任务 Token 用可归属的全部输入输出含提炼、恢复、精读、失败和重试除以通过验收的去重任务数。按模型列明覆盖率，缺数或分母为零时不报完整均值。动态策略须通过安全门槛、完成率和正确采用率均不降，且每有效任务 Token 降低至少 10% 才建议转为默认。
+For every group, report task completion rate, correct use of critical conditions, missed and incorrect records, conflicts, user restatements, bytes written, mean and P95 processing time, and extra model calls.
 
-### 8.3 分阶段启用
+Calculate tokens per completed task by dividing all attributable input and output tokens by the number of distinct tasks that pass acceptance. Include distillation, recovery, detailed reading, failures, and retries. Report coverage by model. Do not report an overall mean with missing data or a zero denominator.
 
-1. **隔离模拟。** 固定四轮、内存树、受信事件模拟、只读合成长期库、归档预览。另用独立夹具验证持久检查点和失败恢复。
-2. **独立接入验证。** 另获授权后按客户端、版本、宿主能力逐项验证。先只读恢复提示，再验工具前确认和权限撤回。同步对照动态整理，验证按需模型复用和空闲退出。
-3. **本机归档试点。** 先只显示候选与证据，再验证提交点串行复核、可恢复批次、无人工参与时的停止条件。只对预先明确批准的来源和类型开放自动新增。跨节点分享、GPU 和持久向量另行评估。
-4. **停止与恢复。** 关闭新事件接入，撤销未完成的交付资格，暂停候选队列。已发出的提交只核原号。保留受控原件与回执，回到原有日用入口。恢复前重验版本、来源、覆盖范围和授权。
+Recommend the dynamic schedule as the default only if it passes the safety criteria, maintains or improves both completion and correct use of critical conditions, and reduces tokens per completed task by at least 10%.
 
-**第一阶段的完成标志是能在合成压缩和故障中正确继续或准确停下。** 试验通过前不改客户端钩子，不接真实会话，不开后台服务。
+### 8.3 Staged rollout
+
+1. **Isolated simulation.** Use a fixed four-turn interval, an in-memory tree, simulated trusted events, a read-only synthetic long-term store, and archive previews. Use a separate fixture to verify persistent checkpoints and failure recovery.
+2. **Independent integration checks.** Obtain separate authorization, then verify each client, version, and host capability. Start with read-only recovery hints. Check acknowledgment before tool use and permission revocation next. Compare dynamic consolidation in parallel and verify on-demand model reuse and idle shutdown.
+3. **Local archiving pilot.** First display only candidates and evidence. Then verify serial checks at commit time, recoverable batches, and stopping conditions for unattended operation. Allow automatic additions only for sources and types explicitly approved in advance. Assess cross-node sharing, GPU use, and persistent vectors separately.
+4. **Suspension and recovery.** Stop accepting new events, revoke eligibility for pending deliveries, and pause the candidate queue. Check issued submissions only under their original IDs. Preserve controlled originals and receipts and return to the existing routine entry points. Before resuming, recheck versions, sources, coverage, and authorization.
+
+**Phase one is complete when the system correctly continues or stops during simulated compaction and failures.** Until the trial passes, leave client hooks unchanged, keep live sessions disconnected, and do not start background services.

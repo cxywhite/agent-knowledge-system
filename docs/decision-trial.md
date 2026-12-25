@@ -1,49 +1,51 @@
-# 证据判断与图文引用试验
+# Trial of evidence assessment and references to text and figures
 
-2026-12-23 · 本地离线原型 · [技术来源](technical-sources.md)
+2026-12-23 · Local offline prototype · [Technical sources](technical-sources.md)
 
-## 处理一个问题
+## Assessing a question
 
-以“预热能否把首次读取延迟减半”为例。原图比较若干种预热策略的首步命中率与预加载量。它提供了对照方法。要核实延迟降幅，还需要同负载下的首次读取耗时和基线。
-
-~~~text
-已授权的检索视图
-  ├─ 词法前三 ─┐
-  └─ 向量前三 ─┴─ 融合与重排 ──→ 核对原版证据
-                         ↑            │
-                需要补证时补一个引用 ←─┘
-                                      ↓
-                 ┌── 对象、指标、条件、数值与反例
-                 ├── 语义关系分布 + 适用性
-                 └── 方法可迁移性、思想启发性
-                                      ↓
-                    按结论返回证据、缺口和线索
-~~~
-
-1. 以一个可核对的断言为单位。调用方负责确定对象、预期事实、条件与当前授权，使用 [decide](../src/agent_knowledge/search/decision.py) 传入实际证据。校验同源版本、引用绑定、原文预算和交付时权限。多个图表引用同一版原件只计一个来源。每批上限 24 项，正文合计 16 KiB，每项最多 4096 字符。
-2. [选项适配器](../src/agent_knowledge/search/choices.py)把支持、信息不足、反驳作为同一问题的三个互斥选项。适用性、相关性、方法与思想分别提问。模型只看问题和获准片段。未提供方法或思想时跳过对应问题。适配器接收本地模型的选项分数，模型后端由调用方提供。
-3. [证据规则](../src/agent_knowledge/search/support.py)要求直接观测满足所有必要事实。模型只可降低采信程度、提示复核反例或保留方法与思想。当模型被要求参与却运行失败时，原本可采信的事实进入复核。显式关闭模型时保留纯规则流程。冲突保留双方证据。
-4. [候选补查](../src/agent_knowledge/search/supplement.py)只在缺少证据时考虑两路已获准但未展示的候选。检查标题能否补上缺失的查询词，默认最多多给一项引用，不自动读取原文。权限、修订、硬过滤或索引范围变化时重新检索。
-5. [校准与评分](../src/agent_knowledge/metrics/decision_quality.py)按来源划分校准集与留出集。温度仅在校准集拟合。报告分类正确数、错放数和漏掉的正例数。试验阈值为支持 0.80、适用 0.70、迁移 0.70，后两项仍需独立标注与校准。
-
-## 原件和多项证据
+Can prewarming halve first-read latency? The original figure compares first-step hit rates and preload volumes across several prewarming strategies. It provides a method for comparison. Verifying the reduction requires first-read latency measurements and a baseline under the same workload.
 
 ~~~text
-文档修订
-├─ 背景
-├─ 方法 ── 说明、系统结构图、处理流程图
-├─ 实验 ── 实验条件、数据表、性能曲线
-└─ 结论 ── 依赖实验条件、数据表与性能曲线
+Authorized search view
+  ├─ Top 3 lexical results ─┐
+  └─ Top 3 vector results ──┴─ Fuse and rerank → Verify the original evidence
+                                     ↑                     │
+                                     └─ Add a reference if evidence is missing
+                                                           ↓
+                         ┌─ Subject, metric, conditions, value, counterexamples
+                         ├─ Distribution over semantic relations, applicability
+                         └─ Transferability of methods, value of ideas
+                                                           ↓
+                                Return evidence, gaps, and leads for each claim
 ~~~
 
-[图文模块](../src/agent_knowledge/records/illustrated.py)由宿主提供已审核的节点、页码和区域。每份原件最多 100 个节点。用 prepare 建立引用卡，submit_batch 一次保存，references.bind 检查回执并固定修订。独立保存私有绑定。浏览章节用 browse，只列允许的直接子项。需要正文或局部图片时通过 read_node 核对原件和依赖，解码后再复查。每次只取一个区域，文字最多 64 KiB，图片最多 8 MiB。宿主还需在解析前限制原件大小、解码像素和资源消耗。
+1. Assess one verifiable claim at a time. The caller specifies the subject, expected facts, conditions, and current permissions, then passes the actual evidence to [decide](../src/agent_knowledge/search/decision.py). Check version consistency within each source, reference bindings, the text budget, and permissions at delivery. Multiple charts from one revision of an original count as one source. Each batch allows up to 24 items and 16 KiB of text in total, with a limit of 4096 characters per item.
+2. The [choice adapter](../src/agent_knowledge/search/choices.py) offers three mutually exclusive answers to one question. The evidence supports the claim, provides insufficient information, or contradicts the claim. Ask separate questions about applicability, relevance, methods, and ideas. The model sees only the question and authorized excerpts. Skip the corresponding question if no method or idea was supplied. The caller supplies the model backend. The adapter accepts option scores from a local model.
+3. The [evidence rules](../src/agent_knowledge/search/support.py) require direct observations for every required fact. The model may only lower the level of acceptance, flag counterexamples for review, or retain methods and ideas as leads. If a required model call fails, route otherwise acceptable facts to review. Explicitly disabling the model preserves the rules-only workflow. Retain evidence on both sides of a conflict.
+4. The [supplemental search](../src/agent_knowledge/search/supplement.py) considers authorized candidates from both rankings that have yet to appear, and only when evidence is missing. It checks titles for missing query terms. By default, it adds at most one reference and never reads the original automatically. Repeat the search if permissions, revisions, hard filters, or index coverage change.
+5. [Calibration and scoring](../src/agent_knowledge/metrics/decision_quality.py) split the calibration and holdout sets by source. Fit the temperature on the calibration set alone. Report counts of correct classifications, false acceptances, and missed positives. The trial thresholds were 0.80 for support, 0.70 for applicability, and 0.70 for transferability. The latter two still require independent annotation and calibration.
 
-页码从 1 开始，归一化矩形按显示方向从左上角计量。图注、页序、布局、原件校验值与依赖关系留在本地。公开发现卡只采用另行审阅的字段和逻辑引用。对扫描件、旋转页及合并表头要单独验证解码器。没有适用的解码器时保留导航。
+## Original documents and multiple pieces of evidence
 
-[表格模块](../src/agent_knowledge/records/table_evidence.py)针对逐行提取、每格占一行的表。先对照渲染图确认列顺序、单位与统计量，绑定准确文本和修订的指纹。程序验证行列完整、对象和指标，保留缺测标记。读数 0 与破折号含义不同。改动列名、缺少单元格或更换原件修订都需重新核验。问题到表格条件的映射由调用方提供。
+~~~text
+Document revision
+├─ Background
+├─ Methods     → Explanation, system diagram, flowchart
+├─ Experiments → Conditions, data table, performance curves
+└─ Conclusions → Depend on the conditions, table, and curves
+~~~
 
-## 离线复核
+The host supplies reviewed nodes, page numbers, and regions to the [text and figure module](../src/agent_knowledge/records/illustrated.py). Each original supports up to 100 nodes. Create reference cards with `prepare`, save them together with `submit_batch`, and use `references.bind` to check the receipt and pin the revision. Store private bindings separately.
 
-在项目根目录运行 `python -I -X utf8 -B scripts/check.py`。通用回归只使用合成夹具，无须 GPU 或模型文件。模型试验采用[固定中文题集](../examples/decision-cases.json)，8 篇 24 题用于校准，另 16 篇 48 题用于留出评估。每篇各有一道支持、缺证、反驳题。
+Use `browse` to list only the permitted immediate children of a section. To retrieve text or an image region, use `read_node` to verify the original and its dependencies. Check them again after decoding. Fetch one region per call, with a maximum of 64 KiB for text or 8 MiB for an image. Before parsing, the host must also limit the original file size, decoded pixel count, and resource use.
 
-本轮结论是保留表头和作用域核对，把模型作为判断助手。下一轮换论文和问题编写者，优先检查条件错配、相反证据和间接线索。在同等错放率下比较可直接回答多少题，再比较速度、模型驻留和显存。离线试验不改变日用入口，停用时由调用方沿用原先检索与结构化证据检查。
+Page numbers start at 1. Measure normalized rectangles from the top left of the page as displayed. Keep captions, page order, layout, file checksums, and dependencies local. Public discovery cards may contain only separately reviewed fields and logical references. Validate decoders separately for scans, rotated pages, and merged table headers. Keep navigation available when no suitable decoder exists.
+
+The [table module](../src/agent_knowledge/records/table_evidence.py) handles tables extracted row by row with one cell per line. Check column order, units, and statistics against the rendered page, then bind a fingerprint of the exact text and revision. The module checks row and column completeness, the subject, and the metric. It preserves missing-value markers. A reading of 0 differs from a dash. Recheck the table if a column name changes, a cell is missing, or the original revision changes. The caller maps the question to the table conditions.
+
+## Offline review
+
+The historical regression command was `python -I -X utf8 -B scripts/check.py` from the project root. The general regression suite used only synthetic fixtures and required no GPU or model files. The model trial used a [fixed Chinese question set](../examples/decision-cases.json) with 24 questions on 8 documents for calibration and 48 questions on 16 other documents for holdout evaluation. Each document had one question each for support, insufficient evidence, and contradiction.
+
+The trial favored retaining table header and scope checks and using the model to assist judgment. The next round was to use different papers and question writers, focusing on mismatched conditions, contrary evidence, and indirect leads. Compare the number of direct answers at equal false acceptance rates before comparing speed, model residency, and GPU memory use. The offline trial leaves the routine interface unchanged. When the trial is disabled, the caller continues to use the original retrieval and structured evidence checks.

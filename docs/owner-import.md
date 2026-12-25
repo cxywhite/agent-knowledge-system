@@ -1,26 +1,30 @@
-# 本机维护与受限读取
+# Local maintenance and restricted reads
 
-命令通过受信任的本机所有者入口运行。示例中的 demo-store 是按 [快速开始](../README.md) 初始化的隔离演示库。不要把可选路径、所有者凭据或导入命令提供给远程业务 Agent。
+Run these commands through the trusted local owner entry point. The examples use `demo-store`, an isolated demonstration store initialized in the [quick start](../README.md). Never provide remote application agents with optional paths, owner credentials, or import commands.
 
-## 首次使用与只读环境
+## First use and read-only environments
+
+Start with `version`, `capabilities`, and `schema` on the fixed entry point to check the installed package. See [Installed capabilities](installed-capabilities.md).
 
 ~~~console
 python -I -X utf8 -B kb.py --root demo-store diagnose
 ~~~
 
-读者查询以只读句柄打开现有 writer.lock，并取得与写者相同的独占锁。读者 health 检查实际只读能力。所有者 diagnose 仍使用维护模式，要求锁文件可读写；它复用状态查询，检查身份、锁、可见范围与索引，不创建锁文件。成功时 lock 为 acquired。维护端拒绝不能用来判断读者端结果。先用固定入口 version、capabilities、schema 查安装能力，详见[入口发现](installed-capabilities.md)。
+Reader queries open the existing `writer.lock` with a read-only handle and acquire the same exclusive lock as writers. The reader's `health` command checks actual read-only access.
 
-| 返回码 | 处理方式 |
+The owner's `diagnose` command runs in maintenance mode and requires read/write access to the lock file. It reuses the status check to verify identity, locking, visibility, and the index without creating a lock file. On success, `lock` is `acquired`. Check reader access independently if maintenance access is denied.
+
+| Return code | Action |
 | --- | --- |
-| lock_access_denied | 当前入口无法以其要求的模式打开原锁文件。按角色与失败阶段核对执行上下文，不改权限或切换角色 |
-| lock_unavailable | 锁文件缺失或无法打开。核实存储完整性 |
-| writer_busy | 等待操作系统锁超时。先核对其他维护任务，写操作按原号查状态 |
-| unavailable、storage_unavailable、missing_path | 核对指定的本地存储及当前访问范围 |
-| invalid_query | 检查输入 JSON、重复字段与长度 |
+| `lock_access_denied` | The entry point cannot open the original lock file in the required mode. Check the execution context for the role and failure stage. Do not change permissions or switch roles. |
+| `lock_unavailable` | The lock file is missing or cannot be opened. Verify store integrity. |
+| `writer_busy` | The wait for the operating system lock timed out. Check other maintenance tasks first. For writes, check status with the original operation ID. |
+| `unavailable`, `storage_unavailable`, `missing_path` | Check the specified local store and the current scope of access. |
+| `invalid_query` | Check the input JSON for duplicate fields, length violations, and formatting errors. |
 
-只读策略下仍保留读写互斥。不能通过创建替代锁、扩大权限或跳过锁读取提交中的数据。
+Read-only access still enforces mutual exclusion between readers and writers. Never create a substitute lock, broaden permissions, or bypass locking to read data during a commit.
 
-## 精读和证据
+## Read a record and its evidence
 
 ~~~console
 python -I -X utf8 -B kb.py --root demo-store selected ID REVISION
@@ -28,21 +32,41 @@ python -I -X utf8 -B kb.py --root demo-store selected-page ID REVISION 0
 python -I -X utf8 -B kb.py --root demo-store evidence ID REVISION 1
 ~~~
 
-将 ID 和 REVISION 换成同一条已核验候选的完整值。每次调用重新检查可见范围、当前修订、生命周期和争议。索引结果不能授予读取权限。
+Replace `ID` and `REVISION` with the full values from the same verified candidate. Each call rechecks visibility, the current revision, lifecycle status, and disputes. Index results grant no read access.
 
-- 新提交的 submit 和 import-jsonl 回执带 reading，按行号列出完整精读的 required_bytes、excess_bytes、limit 和 mode。字节数按包含末尾换行的 UTF-8 JSON 计算。预检时刻与最终记录时间可能略有差别，以实际回执为准。
-- selected 一次最多 4096 字节。budget_blocked 时退出码为 2，不返回截断正文。mode 为 selected-page 时从字符偏移 0 开始，只用上一页返回的 next_offset 继续，直到 null。逐页核对编号、修订、偏移和适用条件，按顺序连接 body 并检查 total_chars。complete 仅在当前响应包含整篇正文时为 true。
-- 适用条件过大时保留条件的完整性，返回 conditions_too_large。owner-read 提示由获准的本地维护者通过完整 read 核对或提出拆分修订。业务 Agent 不切换入口。review_required 或权限变化时停止，不能把不同版本的片段拼在一起。
-- evidence_count 统计通过基本筛选的来源，包括未明确标注可展开的旧引用。evidence_pageable 只计可展开的来源，evidence_available 标明是否存在这类来源。旧记录不自动公开摘要。仅对经过来源审查的引用设置 agent_visible 为 true。private、不可用、受限可见性或明显含路径、地址、敏感标记的引用会被过滤。格式筛查不能取代人工或可信维护者对来源授权的核对。
-- evidence 页码从 1 开始，按 next_page 继续直到 null。每页至多一段，按 ordinal 和 summary_offset 组合长摘要，summary_last 标识该摘要的末段。响应仅包含标识、摘要、可选合法 sha256 和分页信息，不读取外部来源。没有获准引用时第一页返回空数组。
+### Read budgets and pagination
 
-## 新增一批记录
+Receipts for new `submit` and `import-jsonl` operations include `reading`. For each line, it lists `required_bytes`, `excess_bytes`, `limit`, and `mode` for a full read. The byte count covers UTF-8 JSON including the trailing newline. The preflight and final record timestamps may differ slightly. Use the final receipt.
 
-JSONL 采用 UTF-8，每行一个对象。以下两行均为合成示例。保存到新的、专用于本次演示的 records.jsonl。
+`selected` returns at most 4096 bytes. On `budget_blocked`, it exits with code `2` and returns no truncated body.
+
+1. If `mode` is `selected-page`, start at character offset `0`. Continue only with the previous page's `next_offset` until it is `null`.
+2. Verify the ID, revision, offset, and applicability conditions on every page. Concatenate the `body` segments in order and check the length against `total_chars`. The `complete` flag is `true` only when the current response contains the entire body.
+3. Stop if the response is `review_required` or permissions change. Never combine fragments from different revisions.
+
+If the applicability conditions are too large, the entry point preserves them intact and returns `conditions_too_large`. For `owner-read`, an authorized local maintainer should check the full record with `read` or propose a revision that splits the record. Agents handling application tasks must stay on their assigned entry point.
+
+### Evidence visibility and pagination
+
+| Field | Meaning |
+| --- | --- |
+| `evidence_count` | Sources that pass basic filtering, including older references with no explicit flag allowing expansion |
+| `evidence_pageable` | Sources the reader can expand |
+| `evidence_available` | Whether at least one expandable source exists |
+
+Older records keep their summaries private by default. Set `agent_visible` to `true` only after reviewing the source. The filter excludes references marked `private`, unavailable references, those with restricted visibility, and those with obvious paths, addresses, or sensitive markers. A human reviewer or trusted maintainer must verify source authorization independently of format screening.
+
+Start `evidence` at page `1` and follow `next_page` until it is `null`. Each page contains at most one segment. Use `ordinal` and `summary_offset` to reassemble long summaries. The `summary_last` flag marks the final segment of that summary.
+
+Responses contain only identifiers, summaries, an optional valid `sha256`, and pagination details. The command never reads external sources. If no references are authorized, the first page returns an empty array.
+
+## Import a batch of new records
+
+Use UTF-8 JSONL with one object per line. Both lines below are synthetic examples. For this demonstration, use a new `records.jsonl` file dedicated to the example.
 
 ~~~json
-{"body":"测量前先记录初始水位。","meta":{"title":"水位基准","summary":"保存初始值","verification":"observed","evidence_refs":[{"id":"ref-1","source_id":"example","summary":"合成量杯读数","agent_visible":true}]}}
-{"body":"复核每一组的观察时长。","meta":{"title":"观察窗口","summary":"区分不同测量区间"}}
+{"body":"Record the initial water level before measuring.","meta":{"title":"Water level baseline","summary":"Save the initial value","verification":"observed","evidence_refs":[{"id":"ref-1","source_id":"example","summary":"Synthetic measuring cup reading","agent_visible":true}]}}
+{"body":"Check the observation period for each group.","meta":{"title":"Observation window","summary":"Distinguish the measurement intervals"}}
 ~~~
 
 ~~~console
@@ -51,7 +75,7 @@ python -I -X utf8 -B kb.py --root demo-store import-jsonl --input records.jsonl 
 python -I -X utf8 -B kb.py --root demo-store status --change-id demo-water-1 --candidate-revision 1
 ~~~
 
-1. 缺省从标准输入接收，整批最多 2 MiB、1000 条。行内只接受 body、meta 和可选的 id、actor_claim。批号和候选修订由所有者在命令行指定，候选修订默认 1。仅新增到当前所有者默认项目的本地个人空间。
-2. 默认预检，全批校验通过才可提交。检查格式、证据、权限、别名、关联、编号以及同标题同正文重复项，并报告精读预算。行级错误在 detail 指出行号。预检不预留磁盘和配额。长正文允许分段读取，过长条件建议先拆分。
-3. 核对预检和文件内容后使用 --apply。一次提交附带逐条编号与修订，随后单独更新一次索引。提交成功但 searchable_generation 为空时按原批号对账，已确认提交则按维护授权修复索引，不重复导入。
-4. 中断或结果未知时先查原批号和候选修订。已经提交的同号同载荷返回原条目，同号内容变化返回 idempotency_conflict。记录顺序属于载荷。新指令使用新批号。保留原有单条提交、修订和迁移流程。
+1. **Prepare the input.** The command reads standard input by default. A batch may contain at most 1000 records and occupy at most 2 MiB. Each row accepts only `body`, `meta`, and the optional fields `id` and `actor_claim`. The owner specifies the batch ID and candidate revision on the command line. The revision defaults to `1`. The command only adds records to the local personal space of the current owner's default project.
+2. **Review the preflight results.** Preflight runs by default. The entire batch must pass before submission. Checks cover format, evidence, permissions, aliases, relationships, IDs, and duplicates with identical titles and bodies. The report includes the read budget and gives the line number in `detail` for row errors. Preflight reserves neither disk space nor quota. Long bodies support pagination. Consider splitting records with oversized conditions before submission.
+3. **Commit the batch.** After checking the preflight results and file contents, use `--apply`. A single commit returns each record's ID and revision. One separate index update follows. If the commit succeeds but `searchable_generation` is empty, reconcile the original batch ID. Once the commit is confirmed, repair the index under maintenance authorization. Do not repeat the import.
+4. **Reconcile interruptions or unknown outcomes.** First check the original batch ID and candidate revision. For an existing commit, the same ID and payload return the original entries. Changed content under the same ID returns `idempotency_conflict`. Record order is part of the payload. Use a new batch ID for a new instruction. Existing workflows for individual submissions, revisions, and migrations remain available.

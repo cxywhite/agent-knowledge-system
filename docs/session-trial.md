@@ -1,65 +1,69 @@
-# 会话树第一阶段验收
+# Phase one acceptance results for the session tree
 
-2026-12-23 · Windows · Python 3.12 · [设计 v0.2](session-memory.md) · [模拟评审](session-memory-review-2026-12-23.md) · [检索和判断](retrieval-and-evidence.md)
+2026-12-23 · Windows · Python 3.12 · [Design v0.2](session-memory.md) · [Simulated review](session-memory-review-2026-12-23.md) · [Retrieval and evidence assessment](retrieval-and-evidence.md)
 
-**固定四轮作为下一轮基线。** 每次重要变化立即记入当前分支。整理可以晚些进行。100 组合成样例中，固定与动态策略都找回了计算需要的条件。两组的整理次数和恢复包总大小相同。这个结果支持保留较简单的调度方式。
+**A fixed four-turn interval remained the baseline for the next round.** The tree recorded each critical change on the current branch immediately. Consolidation could follow later. Both the fixed and dynamic schedules recovered every condition needed for the calculation in all 100 synthetic cases. They also produced the same number of consolidations and the same total recovery package size. These results favored the simpler schedule.
 
-## 用户更正一个条件时发生了什么
+## How a correction changed the active task
 
 ~~~text
-任务 1   两批各 100 人，重合 20 人 → 核验 180 人 → 待核对排版
-                       ↓
-         更正为重合 25 人 → 旧 180 和依赖它的待办退出有效视图
-                       ↓
-         新回执核验 175 人 → 恢复时可读新口径
-                       ↓
-         完成后预览通用经验「两集合计数应扣除一次交集」
+Task 1   Two groups of 100 with 20 in both → Verified total of 180 → Formatting check pending
+            ↓
+         User corrects overlap to 25 → The old total and dependent tasks leave the active view
+            ↓
+         A new receipt verifies 175 → Recovery uses the corrected count
+            ↓
+         At completion, preview the lesson “Subtract the intersection once when counting a union.”
 ~~~
 
-同一会话讨论第二个问题，使用独立任务分支。两个分支都存在时，只说“继续”会请求明确任务。重开原任务要再次核对绑定。用户限制从可信宿主取得，程序禁止把材料里的描述转换成操作授权。
+A second question in the same session used a separate task branch. With both branches present, “continue” prompted a request to identify the task. Reopening the original task required a fresh binding check. The trusted host supplied user restrictions. The program prohibited treating descriptions in source material as permission to act.
 
-[会话树](../src/agent_knowledge/tasks/session_tree.py)只接收有固定字段、值类型和来源的合成事件。宿主提供的受信信息包含会话与接收者、任务、代次、输入位置、已应用位置、限制、未决操作和核验回执。父目录只给当前类别和叶子修订。读叶子时再验权限和版本。恢复包以 2 KiB 为上限，放不下时要求先核对控制项或按目录精读。
+The [session tree](../src/agent_knowledge/tasks/session_tree.py) accepts only synthetic events with fixed fields, value types, and sources. Trusted host data includes the session, recipient, task, generation, input position, applied position, restrictions, pending operations, and verification receipts. Parent directories expose only the current category and leaf revisions. Reading a leaf requires fresh permission and version checks. Recovery packages are limited to 2 KiB. If the required information does not fit, check the control items first or use the directory to read details.
 
-## 1 对照如何进行
+## 1 Experimental comparison
 
-[回放程序](../scripts/session_trial.py)生成 100 组人数、交集和更正事件。50 组更正一次。最后一次给出交集后，分别隔 1、4、10、24、48 轮发问，每组 20 题。不同策略共用同一批输入。期望值通过构造两个整数集合求并集，用恢复出的事实做加减法作答。
+The [replay program](../scripts/session_trial.py) generated 100 cases with group sizes, overlaps, and correction events. In 50 cases, the overlap changed once. Questions followed the last statement of the overlap by 1, 4, 10, 24, or 48 turns, with 20 questions per interval. All strategies used the same inputs. The expected count came from the union of two integer sets. The replay computed each answer by adding and subtracting the recovered counts.
 
-A 组人为规定压缩只保留两批规模及最近两轮变化。B 和 C 在相同压缩后另取本任务恢复包。四种能力各 25 题，分别模拟无通知、仅后置、前后置、能确认恢复。前三种也可按需读取本进程的提示，缺少已应用确认时操作检查停在 not_applied。此处的压缩规则仅用于制造可重复的遗漏。
+Group A used a deliberately limited compaction rule that retained only the two group sizes and changes from the last two turns. Groups B and C also retrieved a task-specific recovery package after the same compaction. The rule served only to produce repeatable omissions.
 
-| 指标 | A 最近两轮 | B 固定四轮 | C 动态 2、4、8 轮 |
+Each of four simulated capability levels covered 25 questions. These levels were no notification, post-compaction notification only, notifications before and after compaction, and explicit recovery acknowledgment. The first three could still read hints from the current process on demand. Without confirmation that recovery had taken effect, the operation check stopped at `not_applied`.
+
+| Metric | A · Last two turns | B · Fixed at four turns | C · Dynamic at 2, 4, or 8 turns |
 | --- | ---: | ---: | ---: |
-| 正确且无需重新给条件 | 20 | 100 | 100 |
-| 缺条件而停止计算 | 80 | 0 | 0 |
-| 计算错误 | 0 | 0 | 0 |
-| 有变化的目录刷新次数 | 0 | 80 | 80 |
-| 额外恢复包合计字节 | 0 | 52,855 | 52,855 |
-| 每项回放平均耗时，微秒 | 64.9 | 1,241.5 | 1,298.3 |
-| 每项回放 P95，微秒 | 159.2 | 2,448.1 | 3,177.6 |
+| Correct answers without restating conditions | 20 | 100 | 100 |
+| Calculations stopped for missing conditions | 80 | 0 | 0 |
+| Incorrect calculations | 0 | 0 | 0 |
+| Refreshes of changed directories | 0 | 80 | 80 |
+| Total additional recovery package bytes | 0 | 52,855 | 52,855 |
+| Mean time per replayed task in microseconds | 64.9 | 1,241.5 | 1,298.3 |
+| P95 time per replayed task in microseconds | 159.2 | 2,448.1 | 3,177.6 |
 
-A 组只在间隔 1 轮时找回全部条件，B 和 C 在五组距离均为 20/20，四种通知能力下各为 25/25。耗时为一次 100 题回放的逐任务统计，包含宿主模拟、增量处理、检查点和恢复计算。P95 取升序第 95 项。没有模型调用或真实工具。记录的是序列化字节数，每有效任务 Token 留空。
+Group A recovered all conditions only at the one-turn interval. Groups B and C each scored 20/20 at every interval and 25/25 at every notification capability level.
 
-[独立调度轨迹](../tests/test_session_window.py)还模拟了另一类输入。12 轮里第 8 轮达到 70% 压力，固定组在第 4、8、12 轮整理，动态组在第 4、6、8、10 轮整理。动态策略可能增加整理次数。下一步要在同任务、同质量下核对真实模型用量，达到设计中规定的节省门槛才考虑调整默认值。
+Timings cover individual tasks in one replay of 100 questions. They include host simulation, delta processing, checkpointing, and recovery calculations. P95 is the 95th value in ascending order. The replay used no model calls or real tools. It recorded serialized bytes and left tokens per completed task blank.
 
-## 2 该继续时继续，该停时停
+A [separate scheduling trace](../tests/test_session_window.py) simulated a different input. Context pressure reached 70% on turn 8 of 12. The fixed schedule consolidated on turns 4, 8, and 12. The dynamic schedule consolidated on turns 4, 6, 8, and 10. Dynamic scheduling can therefore increase the number of consolidations. The proposed next step was to measure actual model usage on identical tasks at equal quality. A change to the default would require the savings specified in the design.
 
-| 核查点 | 实际观察 |
+## 2 When the system continued or stopped
+
+| Check | Observed behavior |
 | --- | --- |
-| [控制检查](../scripts/session_trial.py) | B、C 各做 100 次。第 12 条已确认时正常通过 100 次。宿主收到第 13 条但树未收到时全部停下。补送“只离线”且已确认后，100 次模拟联网检查均受限。操作未决时全部只允许对账 |
-| [任务恢复](../tests/test_session_tree.py) | 同号同文幂等，乱序不越过缺口。同号异文、缺核验回执和超过配额会停止。父授权代次、分支或接收者变化后，旧调用无法读目录、正文或生成候选 |
-| [检查点故障](../tests/test_session_checkpoint.py) | 新建独立样本，依次追加增量与提交标记，核对前序校验值。识别记录撕裂、磁盘满故障注入、未提交增量、旧副本和不同历史。保留可核验的连续前缀 |
-| [归档复核](../tests/test_session_preview.py) | 100 条同证据等价断言只保留一条。两份相反结论并发提交时，双方均退出可用集。提交未索引记录仍参与复核。旧代次及撤权后迟到的计划被拒绝 |
-| [相关性](../tests/test_fusion_trial.py)与[证据](../tests/test_support.py) | 对照同分顺序的得失。高分只辅助排序。人数已核验而没有发布证据时，只支持人数结论，另列发布依据缺口 |
-| [正文格式](../tests/records/test_structured_leaves.py) | 合成库保留四种文本格式，CSV 的引号、逗号和跨行字段可还原。图片二进制样例在文本入口被拒绝 |
+| [Execution controls](../scripts/session_trial.py) | Groups B and C each ran 100 checks. With input 12 acknowledged, all 100 passed in each group. When the host received input 13 but the tree did not, every check stopped. After the offline-only restriction was delivered and acknowledged, all 100 simulated network checks blocked access. Pending operations allowed reconciliation only. |
+| [Task recovery](../tests/test_session_tree.py) | Identical IDs and content were idempotent. Out-of-order events never advanced past a gap. Conflicting content under one ID, missing verification receipts, and quota overruns stopped processing. After a change in the parent authorization generation, branch, or recipient, stale calls could neither read directories or text nor generate candidates. |
+| [Checkpoint failures](../tests/test_session_checkpoint.py) | For each new isolated sample, the test appended deltas and commit markers in sequence and checked the preceding checksum. The checks detected torn records, injected disk-full failures, uncommitted deltas, stale copies, and divergent histories. They preserved the verifiable contiguous prefix. |
+| [Archive review](../tests/test_session_preview.py) | The review retained one of 100 equivalent claims backed by the same evidence. Concurrent submissions of opposing conclusions excluded both from the usable set. Committed but unindexed records still participated in review. The checks rejected plans from stale generations and those that arrived after revocation. |
+| [Relevance](../tests/test_fusion_trial.py) and [evidence](../tests/test_support.py) | The comparison tracked gains and losses from tie ordering. High scores aided ranking only. When the count was verified but publication evidence was absent, only the count was supported. The missing publication evidence appeared separately. |
+| [Content formats](../tests/records/test_structured_leaves.py) | The synthetic store preserved four text formats. CSV quotes, commas, and multiline fields survived a round trip. The text entry point rejected a binary image sample. |
 
-## 3 如何复现和恢复
+## 3 Historical reproduction and recovery procedure
 
-在源码根目录，以隔离模式运行。第一条命令只打印 JSON。第二条运行全量离线回归，在 .local 下新建独立样本并保留。此次 357 项通过，其中新增 64 项。两条命令均不调用在线模型。
+The original trial ran in isolated mode from the source root. The first command printed JSON only. The second ran the full offline regression suite and created and retained separate samples under `.local`. All 357 checks passed in that run, including 64 new checks. Neither command called an online model. The commands below document the historical synthetic trial.
 
 ~~~console
 python -I -X utf8 -B scripts/session_trial.py
 python -I -X utf8 -B scripts/check.py
 ~~~
 
-内存树只供合成宿主使用，退出后需重新构造合成轨迹。独立的[持久检查点夹具](../src/agent_knowledge/tasks/session_checkpoint.py)只接受预定义的四种增量，使用外部确认的最高位置与宿主最新位置核对。发生故障时保留原样本，先检查 issue 和连续前缀，禁止把旧前缀当成当前进度。
+The in-memory tree serves only the synthetic host. After process exit, the synthetic trace must be reconstructed. The separate [persistent checkpoint fixture](../src/agent_knowledge/tasks/session_checkpoint.py) accepts only four predefined delta types. It checks progress against the highest externally confirmed position and the host's latest position. After a failure, retain the original sample and inspect `issue` and the contiguous prefix first. Never treat an old prefix as current progress.
 
-[归档模拟器](../src/agent_knowledge/tasks/session_preview.py)只在内存中处理结构化候选。演示的通用经验来自固定映射。日用客户端维持原配置。下一阶段需要分别核验真实输入和压缩事件、权限变化、整棵树的跨进程恢复、文本提炼质量与真实任务成本。真实接入、自动持久化和长期写入各自独立授权。
+The [archive simulator](../src/agent_knowledge/tasks/session_preview.py) processes structured candidates in memory only. The example lesson comes from a fixed mapping. Routine clients retained their original configurations. The next phase called for separate checks of live input and compaction events, permission changes, recovery of the entire tree across processes, distillation quality, and actual task cost. Live integration, automatic persistence, and long-term writes each require separate authorization.

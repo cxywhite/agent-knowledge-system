@@ -1,40 +1,46 @@
-# Agent 检索协议
+# Agent retrieval protocol
 
-首次使用先用 diagnose 核对现有 writer.lock 的读写权限与互斥锁。见[本机诊断、精读分页、证据与批量导入](owner-import.md)。
+Before first use, run `diagnose` to check read and write access to the existing `writer.lock` file and verify that the entry point can acquire the exclusive lock. See [Local diagnostics, paged reads, evidence, and batch imports](owner-import.md).
 
-## 一次查询
+## Submit a query
 
-用当前任务中的症状组成 q，hints 补充少量术语，must 仅填写确定的必要词。先脱敏，再用 JSON 序列化写入标准输入。不要拼接命令。无需单独调用模型生成关键词。
+Describe the symptoms of the current task in `q`. Add a few related terms to `hints`. Use `must` only for terms you know are essential. Redact sensitive information, serialize the query as JSON, and write it to standard input. Never build a command by concatenating strings. Keyword selection needs no separate model call.
 
 ~~~json
-{"q":"挂载目录与工具视图分别检查","hints":["权限","可见性"],"must":[]}
+{"q":"Check the mounted directory and tool view separately","hints":["permissions","visibility"],"must":[]}
 ~~~
 
-PowerShell 示例使用 [合成查询](../examples/query.json)，先完成 [快速开始](../README.md)。
+The following historical example uses the original Chinese [fixture](../examples/query.json) to exercise multilingual search. It assumes an isolated demo store containing the [matching example](../examples/record.json). For current validation, use the [public data check](experiments/boolq.md).
 
 ~~~powershell
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 Get-Content -LiteralPath examples/query.json -Raw -Encoding utf8 | python -I -X utf8 -B kb.py --root demo-store lookup
 ~~~
 
-上限为 2048 字节，q 最多 240 字，hints 和 must 各最多 4 项，每项最多 40 字。多个必要词需同时满足。只允许上述字段。
+The entire input must fit within 2048 bytes. Only the three fields shown above are allowed.
 
-## 从候选到采用
+| Field | Limit | Matching rule |
+| --- | --- | --- |
+| `q` | 240 characters | Describes the symptoms |
+| `hints` | 4 terms, 40 characters each | A match on hints alone requires review |
+| `must` | 4 terms, 40 characters each | All listed terms must match |
 
-1. lookup 最多返回三个候选。选择与任务相关、active 且无争议的一条。hints_only 表示只命中提示词，需复核原意。
-2. 执行 selected ID REVISION。使用完整编号和修订，读取时重新核验权限、当前版本和争议。两种精简输出都限制在 4096 字节内。
-3. 阅读适用条件、排除条件及验证范围，用当前现场证据判断是否采用。候选和阅读次数都不能证明任务成功。
+## Decide whether to use a record
 
-| 状态 | 如何处理 |
+1. `lookup` returns up to three candidates. Choose a relevant, undisputed record with status `active`. If `hints_only` is set, only the hints matched. Check that the record addresses the intended question.
+2. Run `selected ID REVISION` with the full ID and revision of that candidate. The read rechecks permissions, the current revision, and any disputes. Each compact response from `lookup` or `selected` is limited to 4096 bytes.
+3. Read the applicability conditions, exclusions, and scope of verification. Decide whether to use the record based on evidence from the current environment. Neither a candidate match nor a read count establishes task success.
+
+| Status | Action |
 | --- | --- |
-| review | 核对候选或正文后再决定 |
-| no_candidate | 检查限定词，必要时换一种表述补查一次 |
-| incomplete | 索引覆盖不全，不能据此判定经验不存在 |
-| review_required | 版本过时或有争议，停止使用旧正文 |
-| budget_blocked | 核对 mode 与字节预算。selected-page 按原修订和返回偏移分段读，owner-read 交给获准的所有者维护 |
-| lock_access_denied、writer_busy、lock_unavailable | 停止查询，核对锁访问、锁等待或存储状态 |
-| unavailable、invalid_query | 核对存储授权、路径或查询格式 |
+| `review` | Review the candidate or the full text before deciding. |
+| `no_candidate` | Check the required terms. If necessary, rephrase the query and search once more. |
+| `incomplete` | The index has gaps. A missing match cannot establish that no relevant record exists. |
+| `review_required` | The revision is outdated or disputed. Stop using the old text. |
+| `budget_blocked` | Check `mode` and the byte budget. For `selected-page`, keep the original revision and use the returned offsets. Refer `owner-read` to an authorized owner for maintenance. |
+| `lock_access_denied`, `writer_busy`, `lock_unavailable` | Stop the query. Check lock access, lock wait time, or storage status. |
+| `unavailable`, `invalid_query` | Check storage authorization, the path, or the query format. |
 
-lookup 和 selected 的正常结果直接返回状态对象。其他命令通常返回 ok 和 result。对错误响应同时检查退出码。未核验结果不得进入自动执行流程。
+On normal completion, `lookup` and `selected` return the status object directly. Other commands usually return `ok` and `result`. For errors, also check the exit code. Never pass unverified results to an automated execution workflow.
 
-文档有多个检索入口时，按[文档引用、按需提炼与反馈复核](reference-nodes.md)选择章节。共享来源编号不授予原件访问权。
+If a document has multiple retrieval entries, use [Document references, on-demand extraction, and feedback review](reference-nodes.md) to select a section. A shared source ID grants no access to the original document.

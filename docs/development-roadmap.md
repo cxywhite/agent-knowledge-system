@@ -1,69 +1,86 @@
-# 知识库开发路线与验收计划
+# Knowledge base development roadmap and acceptance plan
 
-记录日期 2026-12-22 · 起点 3377a15 · 阶段一、二并行
+Recorded on 2026-12-22. Development starts from commit `3377a15`, with Phases 1 and 2 running in parallel.
 
-目标是让不同工作区的 Agent 可靠地找到经验、核查证据，在明确授权下保存新知识，并能衡量改进有没有节省每项有效任务的成本。P0、P1、P2 表示开发顺序。权限、隐私、原件保全、可恢复性适用于所有阶段。此计划不授予部署、外发或访问原始会话的权限。
+Agents in different workspaces should be able to find relevant prior work reliably, verify the evidence, and save new knowledge with explicit authorization. We also need to measure whether each improvement reduces the cost per task that passes acceptance.
 
-## P0 先稳定入口和评测
+P0, P1, and P2 indicate development order. Access controls, privacy, preservation of originals, and recoverability apply throughout. This plan grants no permission to deploy, send material externally, or access raw sessions.
 
-| 阶段 | 已有能力 | 开发与验收 |
-|---|---|---|
-| 一 · Windows 日用入口 | [锁诊断、分页、批量预检](owner-import.md)已进入通用代码，旧日用副本独立固定 | 在新目录核验版本，从不同工作目录使用同一个入口。日常读者只查、精读、分页和证据。批量预检、确认写入与按原编号对账只给所有者。保留旧版本和回退说明 |
-| 二 · 检索和成本基线 | 有真实问题复核记录和独立合成样例 | 冻结语料、问题、标签和策略。按项目与来源隔离开发题和留出题，记录原始命中、补查、错误推荐、拒答、延迟、模型用量覆盖与成本。私有题集只保留本机 |
-| 三 · 本机嵌入对照 | 已有向量输入和排名融合试验 | 使用阶段二的相同题集与候选预算，对比词法、词法加术语、真实本机向量与混合排序。测 CPU、内存、磁盘、冷启动、增量更新和有效任务均耗。保留无模型回退 |
-| 四 · 引用更新 | 读取时核验原件内容和修订 | 来源有变化时先标记旧入口，按变更章节生成待复核修订，检查受影响的派生知识。覆盖改名、插入章节、撤权、重复导入和中断对账。扩大归档前完成 |
+## P0. Stabilize entry points and evaluation
 
-### 一、日用升级的交付条件
+| Phase | Existing capabilities | Development and acceptance criteria |
+| --- | --- | --- |
+| 1. Windows entry point for daily use | The shared code now includes [lock diagnostics, pagination, and batch preflight checks](owner-import.md). The previous daily build remains pinned separately. | Verify the version in a new directory. Use the same entry point from different working directories. Limit routine readers to search, full-text reads, pagination, and evidence access. Reserve batch preflight checks, write confirmation, and reconciliation by original ID for the owner. Retain the previous version and rollback instructions. |
+| 2. Retrieval and cost baseline | Review records for real questions and a separate set of synthetic examples are available. | Freeze the corpus, questions, labels, and policies. Separate development and held-out questions by both project and source. Record initial hits, follow-up searches, incorrect recommendations, abstentions, latency, model usage coverage, and cost. Keep private question sets on the local machine only. |
+| 3. Local embedding comparison | Earlier trials covered vector inputs and rank fusion. | Use the same questions and candidate budget as in Phase 2. Compare lexical retrieval, lexical retrieval with added terms, embeddings generated locally, and hybrid ranking. Measure CPU, memory, and disk use, cold starts, incremental updates, and average cost per accepted task. Retain a fallback that requires no model. |
+| 4. Reference updates | Reads verify the original content and revision. | When a source changes, flag the old entry points first. Generate revisions for the changed sections, queue them for review, and check any knowledge derived from those sections. Cover renames, inserted sections, revoked access, duplicate imports, and reconciliation after interruption. Complete this phase before expanding the archive. |
 
-- 固定目录、代码版本和存储绑定。日用入口不跟随开发分支，不从输入接收存储路径。个人检索、所有者维护、共享检索分开。引用原件继续按来源授权。
-- 仅用隔离合成库做版本兼容和切换演练。在旧版本写入测试条目，用新版检索和按修订回读。新版本提交后验证旧读者仍可读取，验证丢失回执时重复查询不会重新提交。
-- 逐页核验权限、生命周期和版本，保留适用条件。长正文重组逐字一致。旧证据不能自动公开。批量默认预检，失败不写部分记录。日常入口变更前后保留清单与差异。
-- 切换只改变选用的程序，保留原存储及旧版。切换失败先暂停写入，按原号对账。不能用旧库副本覆盖新记录。
+### Phase 1. Release criteria for the daily build
 
-### 二、评测与验收口径
+- Pin the program directory, code version, and store binding. The daily entry point must neither track the development branch nor accept a store path as input. Keep personal search, owner maintenance, and shared search separate. Access to referenced originals still requires authorization from the source.
+- Use only isolated synthetic stores for compatibility and switchover rehearsals. Write test records with the previous version. Find them with the new version and read them back by revision. After a commit with the new version, verify that the previous reader can still read the records. If a receipt is lost, repeated status queries must never resubmit the change.
+- Check permissions, lifecycle state, and version on every page. Preserve the conditions of applicability. Reassembled long records must match the originals character for character. Never expose older evidence automatically. Run batch preflight checks by default. A failed batch must leave no partial writes. Retain the manifests from before and after each change to the daily entry point, along with the diff.
+- Switch only the program in use. Retain the original store and previous version. If the switch fails, pause writes first and reconcile operations by their original IDs. Never overwrite newer records with a copy of the old store.
 
-- 独立问法与登记别名分开。先确定用户问题、预期修订、反例和必需词，冻结后再运行检索。禁止看答案补词后把结果计入首次命中。
-- 覆盖技术标识、口语改写、否定、同主题无答案、撤权、过期、争议。记录第一名、前三名、候选干扰、补查增益、误推荐、无法评价、耗时分布和失败。线索不算已采用。
-- 每项有效任务平均 Token 为整批可归属用量（含失败、补查、重试）除以通过验收的去重任务数。按模型拆分贡献，同时列出成功率、用量缺失和未归属量。缺数或分母为零时不发布完整均值。计数样例与真实模型计量分开。
-- 真实历史结果只按当时题集和版本引用。重跑使用经过批准的独立脱敏夹具，测试不能访问用户数据库或在线服务。没有真实记录时标为缺测，合成成绩不可替代独立盲测。
+### Phase 2. Evaluation and acceptance criteria
 
-## P1 让 Agent 参与维护和跨节点复用
+- Evaluate independently worded questions separately from registered aliases. Freeze the user questions, expected revisions, counterexamples, and required terms before running retrieval. If terms are added after seeing the answer, never count the result as an initial hit.
+- Cover technical identifiers, colloquial paraphrases, negation, questions with no answer despite a topic match, revoked access, expired records, and disputes. Record top-1 and top-3 hits, interference from distracting candidates, gains from follow-up searches, incorrect recommendations, cases that cannot be scored, latency distributions, and failures. Finding a lead does not count as applying it.
+- To calculate **mean tokens per accepted task**, divide all attributable token usage across the batch, including failures, follow-up searches, and retries, by the number of distinct tasks that passed acceptance. Break down contributions by model. Report the success rate, gaps in usage data, and unattributed usage. Do not publish an overall mean if data are missing or the denominator is zero. Keep counting examples separate from measured model usage.
+- Cite historical results from real data only with the original question set and version. Use approved, isolated, sanitized fixtures for reruns. Tests must never access user databases or online services. Mark measurements as missing when no real records exist. Synthetic scores cannot substitute for an independent blind evaluation.
 
-| 工作 | 达标条件 |
-|---|---|
-| Agent 自主跨领域联想 | 在没有预设知识配对的任务中生成可验证问题。独立评估线索价值和干扰。缺条件或权限时停止。见[试验](association-trial.md) |
-| 跨节点请求 | 先在单一配对分别核验询问、读章节、取原件，再扩展。来源方校验权限及版本，隐藏路径，结果不明按原编号对账或续传 |
-| 父索引与按需生长 | 普通叶子、引用叶子都按有效采用提出提炼建议。摘要仅使用可见直接子项，缓存与版本独立复核，跨项目归纳保留反例 |
-| 自动维护与反馈 | 语义去重、拆分、合并、冲突处理与补偿恢复接入真实维护。复现、修复、回归、发布和关单按同一提交核对。见[反馈复核](reference-nodes.md) |
-| 经验发现与节点共享 | 获准来源增量发现、独立分支审阅、冲突隔离、断线恢复。私库独立保留，共享只接纳已审阅内容 |
-| 真实任务成本与偏好 | 用相同任务集分别验证稳定前缀、热点子树、共享偏好和额外调用成本 |
+## P1. Agent participation in maintenance and reuse across nodes
 
-## P2 容量和长期运行
+| Work area | Acceptance criteria |
+| --- | --- |
+| Independent cross-domain reasoning | Have agents generate verifiable questions on tasks with no predefined pairings between knowledge items. Independently assess the value of leads and the interference they cause. Stop if prerequisites or permissions are missing. See the [cross-domain trial](association-trial.md). |
+| Cross-node requests | On a single pair of nodes, verify queries, section reads, and retrieval of originals separately before expanding. The source node checks permissions and versions and conceals paths. If the outcome is unknown, use the original ID to reconcile the operation or resume the transfer. |
+| Parent indexes and on-demand growth | Propose refinements to both ordinary and reference leaves based on confirmed use in successful tasks. Summarize only visible, immediate children. Check cache validity and versions independently. Preserve counterexamples when generalizing across projects. |
+| Automated maintenance and feedback | Integrate semantic deduplication, splits, merges, conflict resolution, and compensating actions for recovery into routine maintenance. Verify reproduction, the fix, regression tests, release, and issue closure against the same commit. See [feedback review](reference-nodes.md). |
+| Discovery and sharing across nodes | Discover new material incrementally from authorized sources. Review it on a separate branch, isolate conflicts, and recover from disconnections. Keep private stores separate. Accept only reviewed content for sharing. |
+| Costs and preferences on real tasks | Use the same tasks to evaluate stable prefixes, frequently accessed subtrees, shared preferences, and the cost of extra calls separately. |
 
-从 1,000 条基准扩至 1 万及 10 万条独立合成知识。检查并发、冷启动、索引增长和尾延迟。验证长期无人值守、队列公平、磁盘不足、备份恢复和多节点升级。根据实际瓶颈评估按需拉取子树、分层存储、个性化检索、辅助隐私筛查和模型成本调度。会话经验提取单独授权。
+## P2. Capacity and long-term operation
 
-## 跟踪方法
+Scale from a baseline of 1,000 entries to 10,000 and then 100,000 independent synthetic knowledge entries. Check concurrency, cold starts, index growth, and tail latency. Verify long-term unattended operation, queue fairness, behavior under low disk space, restoration from backups, and upgrades across multiple nodes.
 
-每次阶段验收记录日期、版本、范围、通过项目、未测边界与恢复办法。新借鉴的方法记入[技术来源](technical-sources.md)。当前已发布的能力、日用程序选用的版本和离线原型分别核对。
+Use observed bottlenecks to assess on-demand subtree retrieval, tiered storage, personalized retrieval, assisted privacy screening, and scheduling based on model cost. Extracting lessons from sessions requires separate authorization.
 
-## 2026-12-22 阶段进度
+## Tracking progress
 
-一、二阶段已提供绑定程序目录的受限读写入口、隔离迁移演练、固定题集回放、按修订评分和按有效任务计量。使用方法见[日用版本与检索成本基线](benchmark.md)。实际安装、私有题集和任务验收记录由各节点分别保留。下一轮先复核同主题无答案时的候选干扰，以及必要词误过滤，再用新留出集比较本机向量方案。
+For each phase review, record the date, version, scope, checks passed, untested cases, and recovery procedures. Document newly adopted methods in [technical sources](technical-sources.md). Verify released capabilities, the version selected for daily use, and offline prototypes separately.
 
-## 2026-12-23 会话运行时知识树
+## 2026-12-22. Phase progress
 
-新增[设计与验收](session-memory.md)和[两轮模拟评审纪要](session-memory-review-2026-12-23.md)。先以隔离合成数据验证每轮合规增量、固定四轮整理、压缩恢复与归档预览。与模型复用及检索试验并行，采用同一有效任务成本口径。后续用相同轨迹对照动态轮次。真实会话提取、持久保存、自动写入和跨节点共享分开授权。来源见[技术依据 M04–M10](technical-sources.md)。
+Phases 1 and 2 delivered restricted read and write entry points bound to the program directory, isolated migration rehearsals, replay of a fixed question set, scoring by revision, and usage measurement per accepted task. See the [daily build and retrieval cost baseline](benchmark.md). Each node retains its own installation, private question sets, and task acceptance records.
 
-## 2026-12-23 从恢复上下文到采用知识
+The next review will examine distracting candidates when the topic matches but the answer is absent. It will also check whether required terms incorrectly exclude relevant results. A fresh held-out set will then be used to compare local embedding methods.
 
-[会话树第一阶段验收](session-trial.md)记录合成轨迹、恢复限制、故障注入和归档模拟。固定四轮继续作为基线，动态策略只作对照。[检索与证据试验](retrieval-and-evidence.md)记录引用格式、同分规则、证据三态和跨领域归纳。研究依据见[技术来源 R09–R16](technical-sources.md)。
+## 2026-12-23. Runtime knowledge tree for sessions
 
-1. 先按问题区分候选遗漏和排序损失。保留两路原始分数，比较加深召回、动态权重与并集内容重排。另设未参与调参的项目和新问题。
-2. 再按结论标注直接事实、具体方法和抽象思想。检查数值口径、来源冲突与缺失对象。中文判断模型先测校准和误放，再考虑辅助核查。
-3. 最后在相同质量下比较加载复用、索引增量和端到端成本。真实会话接入与日用检索切换分别验收。
+The [design and acceptance criteria](session-memory.md) and [notes from two simulated reviews](session-memory-review-2026-12-23.md) are now available. The first checks use isolated synthetic data to verify that each turn records only permitted changes. They also cover consolidation every four turns, recovery after context compaction, and archive previews.
 
-## 2026-12-23 概率判断与真实论文演练
+The trial runs alongside model reuse and retrieval experiments. All use the same definition of cost per accepted task. A later comparison will evaluate adaptive intervals on the same traces. Extraction from real sessions, persistent storage, automatic writes, and cross-node sharing each require separate authorization. See [technical sources M04–M10](technical-sources.md).
 
-[图文引用、判断接口与复核流程](decision-trial.md)已在独立环境验收。真实论文出现两类失误。向量候选可能在融合时丢失，增加证据不足时的单条补查。模型可能高分误认统计量和相邻列，增加原表条件与数值核对。依据见[技术来源 R22–R26](technical-sources.md)。
+## 2026-12-23. From restoring context to applying knowledge
 
-下一阶段先用多篇未参与开发的论文做跨文档盲测，分开测图表定位、数值识别、条件提取、结论判断与方法借鉴。以同等错放率下的有效覆盖为主指标，继续比较更强模型。达到质量目标后再做常驻、增量计算与推理成本优化。日用版本保持原入口。
+[Phase 1 acceptance for the session tree](session-trial.md) documents synthetic traces, recovery limits, fault injection, and simulated archiving. The fixed four-turn interval remains the baseline. The adaptive policy is for comparison only. The [retrieval and evidence trial](retrieval-and-evidence.md) covers citation formats, tie-breaking rules, three evidence states, and cross-domain generalization. See [technical sources R09–R16](technical-sources.md).
+
+1. For each question, distinguish candidates missed during retrieval from those lost during ranking. Retain raw scores from both retrieval methods. Compare deeper retrieval, adaptive weighting, and content-based reranking of the combined candidate set. Reserve projects excluded from tuning and a fresh set of questions.
+2. Classify each conclusion as a direct fact, a specific method, or an abstract idea. Check how numerical results are defined, where sources conflict, and which items are missing. Measure calibration and false acceptance rates for the Chinese-language model before considering it for assisted verification.
+3. Hold quality constant when comparing model loading and reuse, incremental index updates, and end-to-end cost. Evaluate integration with real sessions and the switch to a new daily retrieval method separately.
+
+## 2026-12-23. Probabilistic judgments and a trial with published papers
+
+The [citation, decision, and review workflow for figures and text](decision-trial.md) passed acceptance checks in an isolated environment. The trial with published papers revealed two failure modes.
+
+| Failure | Change |
+| --- | --- |
+| Rank fusion could drop candidates found by vector search. | When evidence is insufficient, a follow-up search can return one additional candidate. |
+| The model could report the wrong statistic or read an adjacent column with high confidence. | The review now checks conditions and values against the original table. |
+
+See [technical sources R22–R26](technical-sources.md).
+
+The next phase starts with a blind cross-document evaluation on several papers held out of development. Evaluate how well models locate figures and tables, read numbers, extract conditions, assess conclusions, and adapt methods. Score each ability separately. Continue comparing stronger models. The primary metric is the share of questions that can be answered directly at a fixed false acceptance rate.
+
+Optimize model residency, incremental computation, and inference cost only after meeting the quality targets. The daily build retains its existing entry point.

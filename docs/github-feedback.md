@@ -1,52 +1,67 @@
-# Agent 统一 Issue 反馈入口
+# GitHub Issue feedback for agents
 
-更新于 2026-12-24。使用当前本机指南指向的固定 issue.py，不自行寻找 gh 或 Git Credential Manager，也不从工作目录动态加载开发源码。
+Updated 2026-12-24. Use the fixed `issue.py` entry point in the current local guide. Do not search for `gh` or Git Credential Manager (GCM) yourself or dynamically load development code from the working directory.
 
-## 使用流程
+## Feedback workflow
 
-| 命令 | 行为 |
+| Command | Behavior |
 | --- | --- |
-| version / capabilities / schema | 离线查询安装版本、命令和输入格式 |
-| doctor | 用现有登录只读核对固定 GitHub 仓库 |
-| list | 查看近期最多 12 条 Issue 摘要，供提交前查重；并非完整检索 |
-| prepare | 从标准输入读取脱敏草稿，只在独立本地账本新建记录 |
-| preview OP OFFSET | 按字符偏移分段查看实际待提交正文，包含程序追加的对账标记 |
-| submit OP --reviewed SHA256 | 发送已审阅摘要所对应的草稿；每个操作最多尝试一次 POST |
-| status OP | 仅看本地状态 |
-| query OP | 沿原操作号只读核对 GitHub，并保存已验证回执 |
+| `version` / `capabilities` / `schema` | Check the installed version, supported commands, and input formats offline. |
+| `doctor` | Use the existing login to perform a read-only check of the configured GitHub repository. |
+| `list` | Review up to 12 recent Issue summaries for duplicates before submission. The list provides only a partial search. |
+| `prepare` | Read a redacted draft from standard input and create a record only in the separate local ledger. |
+| `preview OP OFFSET` | Page through the exact outgoing body by character offset, including the reconciliation marker added by the program. |
+| `submit OP --reviewed SHA256` | Send the draft matching the reviewed digest. Each operation allows at most one POST attempt. |
+| `status OP` | Check local status only. |
+| `query OP` | Use the original operation ID for a read-only check against GitHub and save the verified receipt. |
 
 ~~~text
-真实使用问题 → 脱敏、授权核对 → 查看已有 Issue
-                                   ↓
-                         prepare → preview → submit
-                                              ↓
-                                        内容读回核对
-                                              ↓
-                                          保存回执
-                                              │
-                            断线 / 结果未知 → query 原号
+Problem observed in use
+    -> Redact sensitive details and check authorization
+    -> Review existing Issues
+    -> prepare -> preview -> submit
+                                |
+                                +-> Read back and verify the Issue -> Save receipt
+                                |
+                                +-> Connection lost or outcome unknown -> query OP
 ~~~
 
-输入为一个 UTF-8 JSON 对象，只允许 operation_id、title、body。operation_id 是本次独立反馈的 UUID v4；title 不超过 160 字符，body 不超过 12000 字符，总输入不超过 32768 字节。不要传入令牌、日志、原始对话、知识正文、真实机器地址、账号、文件路径或会话号。
+Supply one UTF-8 JSON object of at most 32768 bytes. Only these fields are allowed.
 
-先看 schema 提供的占位模板，将字段替换为获准的实际反馈。prepare 返回 payload_sha256。通过 preview 核对实际正文后，将该摘要传给 submit。摘要绑定标题和正文；内容改变不能沿用旧摘要。程序追加的随机操作标记只用于对账，与 Agent 会话编号无关。
+| Field | Requirement |
+| --- | --- |
+| `operation_id` | A UUID v4 unique to this feedback submission |
+| `title` | At most 160 characters |
+| `body` | At most 12000 characters |
 
-读者权限、知识库维护权限与 GitHub 发送授权彼此独立。只有当前任务明确授权提交真实反馈时才调用 submit；摘要参数表达对这份内容的确认，不替代用户或系统授权。已授权任务不需再反复请求同一许可。自动脱敏检查只是模式预检，不能识别所有私人事实。
+Exclude tokens, logs, raw conversations, knowledge record bodies, real machine addresses, accounts, file paths, and session IDs. Automated redaction checks screen for patterns and can miss private facts.
 
-## 登录与安全边界
+Use the placeholder template from `schema` and replace the fields with authorized feedback from actual use. `prepare` returns `payload_sha256`. Inspect the outgoing body with `preview`, then pass that digest to `submit`. The digest covers both title and body. Never reuse it after either changes. The program adds a random operation marker solely for reconciliation. It is independent of the agent session ID.
 
-入口固定目标仓库、程序位置和程序摘要。GCM 使用已有 Windows 登录，凭据只在子进程捕获与内存中传递，既不出现在命令行，也不落入草稿、回执或返回值。传输固定为 HTTPS，保留证书校验，不跟随重定向，不加载 curl 用户配置。只支持创建与查询 Issue，不支持修改代码、权限、已有 Issue、评论或关闭操作。
+Reader access, store maintenance rights, and permission to submit to GitHub are independent. Call `submit` only when the current task explicitly authorizes sending the actual feedback. The digest confirms the reviewed content. User or system authorization is still required. Once granted for the task, the same permission need not be requested again.
 
-找不到工具或程序摘要变化时，由所有者核对安装或升级；不搜索任意可执行文件后自动运行。credential_unavailable 可能是执行上下文或认证问题，不能直接认定需要重新登录。真正需要登录时，在本机可信 PowerShell 运行本机说明中固定的 GCM 浏览器登录命令。Agent 不询问或接收密码、私钥、PAT。
+## Authentication and access controls
 
-入口不修改沙箱、ACL 或 Git 配置。受限会话需要网络或本地账本写权限时，按原会话审批调用同一入口，不绕过限制。静态查询和本地草稿准备不联网。普通知识检索和枚举满意度反馈继续离线，不能因此自动发 Issue。
+The entry point pins the target repository, program location, and program digest. GCM uses the existing Windows login. The program captures credentials from the subprocess and passes them only in memory. Credentials never appear in command lines, drafts, receipts, or return values.
 
-## 结果未知与升级
+All transfers use HTTPS with certificate verification. The entry point never follows redirects or loads the user's `curl` configuration. It supports only creating and querying Issues. It cannot change code or permissions, edit existing Issues, add comments, or close Issues.
 
-提交前持久创建 attempt，随后只发送一次 POST。同内容换操作号会指回原操作。返回成功时，程序还会精确读回并核对标题、正文、作者和 Issue 身份。已得到编号但读回失败时优先按该编号查询；未知编号按标记在列表中对账。
+If a tool is missing or the program digest changes, the owner must verify the installation or upgrade. Never search for arbitrary executables and run them automatically. `credential_unavailable` can reflect the execution context or an authentication problem. Check the cause before signing in again. When sign-in is necessary, run the fixed GCM browser login command from the local instructions in a trusted local PowerShell session. Agents must never request or receive passwords, private keys, or personal access tokens (PATs).
 
-结果未知时只保留原号查询，不重新生成操作号重发。列表扫描达到上限也维持 unknown。状态与副本均保留，不删除草稿、claim、attempt 或回执。升级必须继续绑定原独立账本，避免换版本失去防重记录。草稿需要修订时保留原件，用新操作号重新准备；已有未知发送不能用修订绕过对账。
+The entry point leaves the sandbox, access control lists (ACLs), and Git configuration unchanged. If a restricted session needs network access or permission to write to the local ledger, use the original session's approval process for the same entry point. Never bypass restrictions.
 
-## 验证来源
+Static queries and local draft preparation run offline. Routine knowledge searches and feedback using predefined satisfaction ratings also stay offline. Neither may trigger automatic Issue creation.
 
-离线验收使用已获准的真实历史 Issue 以及公开 BoolQ 原始记录副本，检查准备、重复准备、分页读回和摘要一致性。独立审查检查凭据隔离、固定目标、单次 POST 与原号恢复。实际创建及异常恢复的网络闭环由首次获准的正常反馈取得证据，不向业务仓库制造测试 Issue。
+## Unknown outcomes and upgrades
+
+Before sending, the program persists an `attempt` record and then sends a single POST. Submitting identical content under a different operation ID points back to the original operation. On success, the program reads the Issue back and verifies the exact title, body, author, and Issue identity.
+
+If the outcome is unknown, run only `query OP` with the original operation ID. Never generate another ID to resend. If GitHub returned an Issue number but readback failed, the program checks that Issue first. Without an Issue number, it searches the Issue list for the marker. The state remains `unknown` if the scan reaches its limit without a match.
+
+Retain all states and copies. Never delete drafts, `claim` records, `attempt` records, or receipts. Upgrades must keep the original separate ledger binding so that duplicate detection retains its history. To revise a draft, keep the original and prepare the revision under a new operation ID. Never use a revision to bypass reconciliation of an unresolved submission.
+
+## Verification sources
+
+Offline acceptance checks use authorized historical Issues from actual use and copies of original public BoolQ records. They cover preparation, repeated preparation, paged readback, and digest consistency. An independent review checks credential isolation, the fixed destination, the single POST attempt, and recovery with the original ID.
+
+Use the first authorized routine feedback submission to collect end-to-end network evidence for Issue creation and recovery from errors. Never create test Issues in the working repository.

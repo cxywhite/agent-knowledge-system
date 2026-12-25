@@ -1,10 +1,41 @@
-# 本机读取入口的版本切换
+# Switching local reader versions
 
-每个完成开发和验收的版本都交付本机试用。每次完成前报告当前入口、已启用功能、未启用项、反馈和恢复方式。未切换要说明具体原因。仅本机读取入口在此范围内。远端、正式写入、模型服务和发布流程分别授权。
+Deliver each version for a local trial once development and acceptance checks are complete. Before closing each release task, report the current entry point, enabled and disabled features, how to submit feedback, and how to recover. If the reader stays on the current version, explain why.
 
-1. 读取项目规则和当前日用指南。核对旧版发布清单、读者入口摘要及目录绑定，列出本次源码差异和依赖。按完整摘要固定经过审阅的模块。禁止直接从开发目录动态加载用户程序。
-2. 运行当前真实数据验收，在全新目录使用已批准的真实资料副本和原始问题演练。历史合成套件保留，本轮不执行。通过[打包器](../scripts/build_reader.py) build(src, target, manifest) 生成版本化的只读入口和独立反馈入口。target 是新建的 local-daily-vN 目录，绑定同级 data 下已存在的固定目录。不得传入用户请求提供的路径。演练使用独立数据目录。测试不得碰个人库。
-3. 核对版本、权限、跨目录使用、候选差异、精读与分页、无命中、反馈拒绝和重复回执。对新增算法记录相同问题的收益与退步。已有质量下降的功能保留为实验或按需对照。发现误断、越权或数据格式不兼容时保持当前稳定版。
-4. 安装到独立新版本目录，程序包与通过演练的包必须逐字节一致。只读核对正式存储目录身份，禁止复制、初始化或重建。从不同工作目录运行固定入口的 version、capabilities 与按需 schema，确认版本、角色、预算和格式。静态查询不访问库，也不代表运行时授权。只有实际查询与 health 才进入原有绑定、权限与锁核验。保持单一所有者入口和共享视图。
-5. 保留旧指南精确副本和摘要。只更新统一指南中的本机入口、说明与反馈位置。确认不同客户端的用户级索引仍能发现同一份指南。读取入口展示版本，反馈绑定相同版本并置于对应目录。已在进行的任务使用已知版本结束，下一项任务重读指南。
-6. 按版本汇总实际反馈，分开报告已采用、仅线索、无帮助和未核实。出现问题先保留受影响版本、复核依据和原授权，用隔离复现推动修订。程序回退前核对上一版摘要与兼容性，只改指南中个人查询及反馈入口。禁止因授权拒绝或未知写入结果改走其他版本。
+This procedure covers only the local reader entry point. Remote operations, production writes, model services, and the release process each require separate authorization.
+
+## 1. Review the current installation
+
+Read the project rules and the current guide for daily use. Verify the previous release manifest, reader entry point digest, and directory bindings. List the source changes and dependencies for this version. Pin each reviewed module by its full digest. Never load user programs dynamically from the development directory.
+
+## 2. Build and rehearse in isolation
+
+Run the current acceptance checks with real data. Rehearse in a fresh directory using approved copies of real material and the original questions. Retain the historical synthetic suite and skip it this round. Keep rehearsal data in a separate directory. Tests must never access the personal store.
+
+Use the [packager](../scripts/build_reader.py) function `build(src, target, manifest)` to generate a versioned read-only entry point and a separate feedback entry point. Use a new `local-daily-vN` directory for `target`. Use the fixed binding to the existing directory under the sibling `data` directory. Never pass in paths supplied in user requests.
+
+## 3. Check behavior and quality
+
+Verify the version, permissions, operation from different working directories, changes in candidates, full and paged reads, queries with no matches, rejected feedback, and duplicate receipts.
+
+For each new algorithm, record gains and regressions on the same questions. Keep features with known quality regressions experimental or available only for comparisons on request. Retain the stable version if you find incorrect decisions, unauthorized access, or incompatible data formats.
+
+## 4. Install and check the package
+
+Install in a separate new version directory. The package must match the one used in the rehearsal byte for byte. Verify the identity of the production store directory using read-only checks. Never copy, initialize, or rebuild it.
+
+From different working directories, run `version`, `capabilities`, and, as needed, `schema` through the fixed entry point. Check the version, role, budgets, and formats. Static queries never access the store or establish runtime authorization. Only actual queries and `health` perform the existing binding, permission, and lock checks. Keep a single owner entry point and the shared view.
+
+## 5. Update the shared guide
+
+Keep an exact copy of the previous guide and its digest. In the shared guide, update only the local entry point, instructions, and feedback location. Confirm that each client's user-level index still points to the same guide.
+
+The reader entry point must display its version. Bind feedback to that version and store it in the corresponding directory. Finish active tasks with their known version. Reread the guide at the start of the next task.
+
+## 6. Review feedback and recover
+
+For each version, summarize actual feedback separately for records that were applied, provided only a lead, offered no help, or remained unverified.
+
+If a problem occurs, first preserve the affected version, the evidence for review, and the original authorization. Reproduce the issue in isolation to guide the revision.
+
+Before reverting to the previous version, verify its digest and compatibility. Change only the personal query and feedback entry points in the guide. Never switch versions to bypass an authorization denial or an unresolved write outcome.

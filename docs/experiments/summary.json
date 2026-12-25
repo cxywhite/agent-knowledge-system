@@ -87,5 +87,205 @@
       },
       "joint_false_positives_with_complete_sentence_coverage": 14
     }
-  }
+  },
+  "embedding": {
+    "date": "2026-12-22",
+    "corpus": 140,
+    "masked_alias_queries": 131,
+    "historical_positive_queries": 41,
+    "lexical_3": 90,
+    "historical_lexical_3": 25,
+    "models": {
+      "granite": {
+        "dense_1": 97,
+        "dense_3": 111,
+        "hybrid_1": 91,
+        "hybrid_3": 112,
+        "union_3": 120,
+        "historical_hybrid_3": 39,
+        "median_ms": 52.89,
+        "peak_mib": 636.8
+      },
+      "jina": {
+        "dense_1": 96,
+        "dense_3": 116,
+        "hybrid_1": 90,
+        "hybrid_3": 112,
+        "union_3": 122,
+        "historical_hybrid_3": 39,
+        "median_ms": 1118.6,
+        "peak_mib": 408.9
+      },
+      "gemma": {
+        "dense_1": 91,
+        "dense_3": 113,
+        "hybrid_1": 91,
+        "hybrid_3": 110,
+        "union_3": 121,
+        "historical_hybrid_3": 37,
+        "median_ms": 1428.65,
+        "peak_mib": 636.4
+      },
+      "qwen": {
+        "dense_1": 93,
+        "dense_3": 109,
+        "hybrid_1": 92,
+        "hybrid_3": 109,
+        "union_3": 120,
+        "historical_hybrid_3": 37,
+        "median_ms": 366.78,
+        "peak_mib": 1265.6
+      },
+      "large": {
+        "dense_1": 95,
+        "dense_3": 112,
+        "hybrid_1": 92,
+        "hybrid_3": 110,
+        "union_3": 120,
+        "historical_hybrid_3": 33,
+        "median_ms": 310.36,
+        "peak_mib": 594.8
+      },
+      "bge-u8": {
+        "dense_1": 88,
+        "dense_3": 108,
+        "hybrid_1": 90,
+        "hybrid_3": 111,
+        "union_3": 117,
+        "historical_hybrid_3": 33,
+        "median_ms": 17.96,
+        "peak_mib": 214.8
+      },
+      "bge-u8-fold": {
+        "dense_1": 86,
+        "dense_3": 103,
+        "hybrid_1": 90,
+        "hybrid_3": 108,
+        "union_3": 115,
+        "historical_hybrid_3": 31,
+        "median_ms": 15.66,
+        "peak_mib": 217.7
+      },
+      "bge-f32": {
+        "dense_1": 87,
+        "dense_3": 109,
+        "hybrid_1": 91,
+        "hybrid_3": 110,
+        "union_3": 119,
+        "historical_hybrid_3": 34,
+        "median_ms": 20.76,
+        "peak_mib": 338.1
+      },
+      "e5-u8": {
+        "dense_1": 84,
+        "dense_3": 103,
+        "hybrid_1": 81,
+        "hybrid_3": 106,
+        "union_3": 116,
+        "historical_hybrid_3": 31,
+        "median_ms": 15.75,
+        "peak_mib": 655.9
+      }
+    }
+  },
+  "support": {
+    "date": "2026-12-23",
+    "implementation": "Local PyTorch forwards",
+    "wice_claims": 358,
+    "threshold": 0.8,
+    "models": {
+      "Groundedness Judge": {
+        "accepted": 22,
+        "true_accept": 21,
+        "partial_accept": 1,
+        "unsupported_accept": 0,
+        "missed": 90,
+        "brier": 0.15739,
+        "supported_top65": 50
+      },
+      "HHEM 2.1": {
+        "accepted": 65,
+        "true_accept": 49,
+        "partial_accept": 16,
+        "unsupported_accept": 0,
+        "missed": 62,
+        "brier": 0.1556,
+        "supported_top65": 49
+      },
+      "Tiny-Jev 1.7B": {
+        "accepted": 221,
+        "true_accept": 91,
+        "partial_accept": 126,
+        "unsupported_accept": 4,
+        "missed": 20,
+        "brier": 0.41048,
+        "supported_top65": 40
+      },
+      "Tiny-Jev 0.6B": {
+        "accepted": 285,
+        "true_accept": 103,
+        "partial_accept": 169,
+        "unsupported_accept": 13,
+        "missed": 8,
+        "brier": 0.52902,
+        "supported_top65": 26
+      }
+    }
+  },
+  "reading": {
+    "date": "2026-12-24",
+    "model": "Tiny-Jev 1.7B",
+    "tasks": 256,
+    "arms": {
+      "full": {
+        "correct": 213,
+        "input_tokens": 43265,
+        "tokens_per_correct": 203.12
+      },
+      "first": {
+        "correct": 198,
+        "input_tokens": 28102,
+        "tokens_per_correct": 141.93
+      },
+      "gap": {
+        "correct": 203,
+        "input_tokens": 32900,
+        "tokens_per_correct": 162.07
+      }
+    }
+  },
+  "replay": [
+    {
+      "entries": 16,
+      "byte_limit": 2048,
+      "references": 0,
+      "raw_bytes": 1909761,
+      "framed_bytes": 1909761,
+      "net_bytes": 0
+    },
+    {
+      "entries": 64,
+      "byte_limit": 65536,
+      "references": 20,
+      "raw_bytes": 1909761,
+      "framed_bytes": 1898790,
+      "net_bytes": 10971
+    },
+    {
+      "entries": 512,
+      "byte_limit": 262144,
+      "references": 112,
+      "raw_bytes": 1909761,
+      "framed_bytes": 1846748,
+      "net_bytes": 63013
+    },
+    {
+      "entries": 4096,
+      "byte_limit": 2097152,
+      "references": 331,
+      "raw_bytes": 1909761,
+      "framed_bytes": 1717032,
+      "net_bytes": 192729
+    }
+  ]
 }

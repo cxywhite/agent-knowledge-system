@@ -1,34 +1,42 @@
-# 已安装入口的能力查询
+# Check the capabilities of an installed entry point
 
-更新于 2026-12-24，对应 Issue #8 与 #6/#7 的真实使用反馈。
+Updated 2026-12-24 in response to user feedback on Issues #8, #6, and #7.
 
-从当前指南指定的固定入口开始：
+Start with the fixed entry point specified in the current guide.
 
-~~~text
-version           当前安装包的发布标识、摘要、角色、协议版本
-capabilities      这个角色实际支持的命令、预算与输入方式
-schema COMMAND    某个命令的机器可读输入格式与调用模板
-health            当前库的运行时读取条件（仅读者入口）
-~~~
-
-前三种查询先校验入口和不可变程序包，不访问个人库、锁文件或反馈目录，不创建文件、不联网。包的版本与当前源码可以不同，应以安装入口的返回值为准。静态信息的 runtime_access 为 not_checked；它不承诺当前环境拥有相应文件权限。
-
-不同角色只返回自己的命令。普通读者没有导入、修订或索引维护；所有者入口可查看 import-jsonl、verify-import 等自身格式。复杂元数据按 schema 子页查询，避免每次重复返回整份规范。调用模板中的占位符须用本次已授权的真实输入替换，不能直接当实验数据提交。
-
-查询得到 capability 后，按实际命令需要调用对应 schema。lookup 是空命令行加标准输入 JSON；命令名称是描述标签，不应凭标签自行发明新的参数。字段结构描述用于组装输入，实际解析器仍会检查当前权限、修订、关联、重复记录和语义约束。
-
-## 判断下一步
-
-| 现象 | 动作 |
+| Command | Information returned |
 | --- | --- |
-| 不支持命令 | 查看同一入口 capabilities；不翻阅 ZIP 源码、猜字段或自动切换角色 |
-| 格式不合法 | 查同一命令 schema；按原任务纠正输入 |
-| 静态查询成功，health 失败 | 按失败阶段核对身份、权限、锁或索引；不扩大权限 |
-| 维护 diagnose 的锁权限拒绝 | 由授权维护上下文核对；不能据此推断只读 reader 也失败 |
-| 归档结果未知 | 用原操作号对账；verify-import 可比较原正文 UTF-8 摘要，不重做提交 |
+| `version` | Release ID, digest, role, and protocol version of the installed package |
+| `capabilities` | Commands, budgets, and input methods available to this role |
+| `schema COMMAND` | Machine-readable input format and invocation template for one command |
+| `health` | Runtime checks for read access to the current store, available only through the reader entry point |
 
-#6 的新反馈涉及 8 条真实记录逐条读回，支持批量摘要核验的需求。已部署入口提供只回计数与异常行的 verify-import，保留逐条精读供排查。#7 的新反馈涉及维护端 diagnose，在不同执行上下文得到不同结果；这不替代读者的只读沙箱验收。两者的运行证据和角色分别记录。
+The first three commands verify the entry point and immutable package before returning static information. They never access the personal store, lock file, or feedback directory, create files, or use the network. The installed package may differ from the current source tree. Use the values returned by the installed entry point. Static responses set `runtime_access` to `not_checked`. File permissions remain unchecked.
 
-## 验收方法
+## Select a command and prepare its input
 
-对本轮实际生成的 reader、owner、feedback 包逐项查询版本、能力与 schema。运行观察记录文件、目录、网络及写入调用，静态查询不能触碰绑定库或反馈目录。再用公开 BoolQ 的原始问题、段落和实际归档回执验证业务接口，保留所有原始材料与结果。不用合成问题补齐功能覆盖。
+Each role lists only its own commands. The standard reader cannot import or revise records or maintain the index. The owner can inspect the formats for `import-jsonl`, `verify-import`, and other owner commands. Complex metadata appears on separate `schema` pages to avoid returning the entire specification on every call.
+
+Select a command from the capability list returned by `capabilities`. Request its `schema` as needed. Replace all template placeholders with real inputs authorized for this task. Never submit placeholders as experimental data.
+
+For `lookup`, invoke the installed entry point with no command-line arguments and supply JSON on standard input. The command name is a descriptive label. Do not infer extra arguments from it. Use the field descriptions to construct the input. The parser still checks current permissions, revisions, relationships, duplicate records, and semantic constraints.
+
+## Troubleshooting
+
+| Symptom | Action |
+| --- | --- |
+| Unsupported command | Check `capabilities` on the same entry point. Do not inspect the ZIP source, guess fields, or switch roles automatically. |
+| Invalid format | Check `schema` for the same command. Correct the input within the original task scope. |
+| Static queries succeed but `health` fails | Use the failure stage to check identity, permissions, the lock, or the index. Do not broaden permissions. |
+| Maintenance command `diagnose` reports denied lock access | Investigate in an authorized maintenance context. Check the read-only reader independently. |
+| Import outcome unknown | Reconcile the result using the original operation ID. Use `verify-import` to compare digests of the original UTF-8 bodies. Do not resubmit. |
+
+A follow-up on Issue #6 described reading back 8 real records individually. This experience supports the request for batch digest verification. The deployed `verify-import` reports only counts and rows with exceptions. Individual reads remain available for investigation.
+
+A follow-up on Issue #7 reported different results from the maintenance command `diagnose` across execution contexts. The reader still requires separate acceptance checks in a read-only sandbox. The runtime evidence identifies the role for each check.
+
+## Acceptance procedure
+
+Query the version, capabilities, and schemas of each reader, owner, and feedback package built for this round. Monitor file, directory, network, and write operations. Static queries must leave the bound store and feedback directory untouched.
+
+Then verify the operational commands using original questions and passages from the public BoolQ dataset and actual import receipts. Retain all original materials and results. Do not use synthetic questions to fill gaps in coverage.

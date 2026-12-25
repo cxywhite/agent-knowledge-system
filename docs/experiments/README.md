@@ -1,21 +1,27 @@
-# 真实数据实验
+# Research collection
 
-[项目首页](../../README.md) · [文档地图](../README.md) · [JSON 汇总](summary.json)
+[Home](../../README.md) · [Documentation](../README.md) · [Aggregate data](summary.json) · [Project history](../evolution.md)
 
-**存得对、找得到、能支持结论**，这三个问题需要分别验证。以下结果整理于 2026-12-25。
+A retrieval system can locate the right report and still cite the wrong result. We measure storage integrity, retrieval, evidence quality and reading cost separately so a change in one stage can be traced to its effect on the next.
 
-| 问题 | 数据和测量范围 | 观察 |
-| --- | --- | --- |
-| [原文能否完整读回？](boolq.md) | BoolQ 验证集选取 60 条，运行仓库验收入口 | 60 条正文全部匹配，批量核验用 3 页 |
-| [篇幅有限时，能找回多少证据？](wice.md#检索) | WiCE 有标注句的 328 条，比较 3 档预算 | 384 E5 Token 下，混合排序平均找回 85.03% 的标注句，相邻句图排序找回 86.63% |
-| [更多证据会改变多少判断？](wice.md#判断) | 同一批 328 条，固定阅读预算和判断阈值 | 16 条判断改变，8 条改善，8 条退步 |
+| Research question | Population | Primary measure |
+| :--- | :--- | :--- |
+| [Can we recover every original passage?](boolq.md) | 60 public BoolQ records | Exact readback |
+| [Which embedding works under a three-result limit?](embeddings.md) | 140 records, 9 configurations | Target rank and CPU time |
+| [When should a model hold a claim for review?](decisions.md) | All 358 WiCE claims | False accepts and misses |
+| [Do sentence links improve evidence selection?](wice.md) | 328 annotated WiCE claims | Paired recall and decisions |
+| [Can a method transfer across domains?](wice.md#cross-domain-leads) | Historical design study | Conditions for following a lead |
+| [How much context should an agent read?](memory.md) | 256 BoolQ questions | Input tokens per correct answer |
+| [What can a session reuse?](memory.md#reuse-under-capacity-limits) | 3,270 passages in source order | Encoded bytes and exact references |
 
-## 如何使用这些结果
+## How to interpret the studies
 
-**验证当前代码**可以从 [BoolQ 复现步骤](boolq.md)开始。数据由固定摘要校验，脚本随仓库发布，每次运行使用新目录。
+**Repository acceptance.** The [BoolQ check](boolq.md) runs directly from this checkout with a pinned public file. Run it against a fresh store.
 
-**研究策略选择**可以从 [WiCE 对照](wice.md)开始。这里复算的是历史研究中的逐题结果，日常入口不加载研究模型。两张表分别列出阅读预算和判断错误的变化。汇总数据支持复算组间差异，完整推理环境和逐题记录保留在实验端。
+**Historical experiments.** The other studies summarize local research. Their model pipelines were project implementations. They describe the measured configurations and do not represent official upstream benchmark scores. Tables and figures share a [versioned JSON summary](summary.json). Local corpora, raw outputs, model files and original research environments stay outside this distribution.
 
-## 后续实验怎么记录
+**Design evidence.** Earlier [session recovery](../session-trial.md) and [association](../association-trial.md) fixtures document what the rules do. Those fixtures are excluded from the real-data totals.
 
-同一问题的多次对照放在同一页，保留日期、版本、数据来源、样本筛选、指标分母和实际结果。改变模型、题集或预算时单列一组。在[汇总文件](summary.json)中只收录脱敏统计和公开数据摘要。
+## Reporting convention
+
+State the source, selection rule, unit, denominator and measurement boundary. Compare methods on the same input. Report failure cases and paired changes alongside averages. Keep the original observation when adding a new run. Review any proposed aggregate for sensitive content before publishing it.

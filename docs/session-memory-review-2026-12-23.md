@@ -1,49 +1,49 @@
-# 会话运行时知识树模拟评审纪要
+# Simulated review of the runtime session knowledge tree
 
-2026-12-23 · 四个独立子 Agent · 第一轮独立评审，第二轮交叉质询 · [会后设计 v0.2](session-memory.md)
+2026-12-23 · Four independent subagents · Independent review in round one and cross-examination in round two · [Revised design v0.2](session-memory.md)
 
-**会议决定：仅进入隔离合成验证。** 四位评审在第二轮均给出附条件通过意见。评审对象是 v0.1 初稿与第二轮针对性修订提议。主持人据此整理 v0.2，未组织第三轮逐字签核。以下为意见归纳。评审结果不授予任何真实采集、部署、写库或共享权限。
+**The reviewers approved only isolated validation with synthetic data.** All four gave conditional approval in round two. They reviewed the v0.1 draft and targeted revisions proposed in the second round. The chair compiled v0.2 from that discussion. There was no third round of line-by-line approval. These minutes summarize the discussion. The review grants no permission to collect real data, deploy software, write to a knowledge base, or share material.
 
-## 第一轮，各自最关心的问题
+## Round one concerns
 
-| 角色 | 首轮意见 | 足以使原方案失败的例子 |
+| Reviewer and focus | Initial recommendation | Failure scenario for the original design |
 | --- | --- | --- |
-| Socrates · 接入与恢复 | 先做模拟，暂缓自动续做 | 旧检查点覆盖第 12 条，第 13 条“只做离线验证”尚未到达适配器就压缩并崩溃。序号连续也会漏掉限制 |
-| Tesla · 隐私与隔离 | 暂缓启用 | 同一用户开两个窗口，或委托低权限子 Agent，复用缓存后可能从标题、计数甚至排名推知另一会话的资料 |
-| Euclid · 存储与归档 | 有条件支持模拟，阻断长期写入 | 两个会话同时预检通过，分别写入同条件下相反的结论。标题查重和事后索引无法处理这类冲突 |
-| Popper · 使用体验与成本 | 先定义可测门槛 | 当前只在排版，早先“重合 20 人”的条件被过滤。下次用户询问合计，正确的 180 可能变成 200 |
+| Socrates · Integration and recovery | Simulate first and defer automatic resumption. | The last checkpoint covers input 12. Compaction and a crash occur before input 13, “Validate offline only,” reaches the adapter. A gap-free sequence can still miss a restriction. |
+| Tesla · Privacy and isolation | Defer activation. | A user opens two windows or delegates work to a subagent with fewer privileges. A reused cache could expose information about another session through titles, counts, or even rankings. |
+| Euclid · Storage and archiving | Support simulation with conditions and block long-term writes. | Two sessions pass preflight checks concurrently and submit conflicting conclusions under the same conditions. Title deduplication and subsequent indexing cannot resolve this conflict. |
+| Popper · User experience and cost | Define measurable thresholds first. | The agent filters out an earlier condition about 20 overlapping participants during a formatting task. When the user later asks for the total, the agent may report 200 instead of 180. |
 
-## 第二轮，如何解决分歧
+## Round two decisions
 
-### 1. 每轮已经记录，为什么还要调 x？
+### 1. Why vary x if every turn is recorded?
 
-成本评审质疑缩短间隔带来的用户收益。存储评审指出，每轮只登记游标与安全增量，合并、目录摘要和索引刷新可更慢。主持人采纳分层方案。关键纠错及时可见，固定与动态组只改变整理时机。若动态组没有带来实际节省，就保留更易维护的固定组。
+The cost reviewer asked how shorter intervals would benefit users. The storage reviewer explained that each turn records only a cursor and permitted changes. Merging, directory summaries, and index refreshes can run less often. The chair adopted this separation. Critical corrections become visible promptly. The fixed and dynamic schedules differ only in when they consolidate changes. Keep the simpler fixed schedule if the dynamic schedule yields no measurable savings.
 
-### 2. 轮末、压缩前后都通知，如何避免重记？
+### 2. How can turn-end and compaction notifications avoid duplicate records?
 
-存储评审要求跨重启身份一致。接入评审建议由宿主提供原事件号，适配器加上任务绑定与增量序号。钩子只请求保存同一段进度。缺稳定身份时限制为提示。主持人补充来源游标与实际入树序号分离，并区分无效跳过和事件漏送。
+The storage reviewer required stable identities across restarts. The integration reviewer proposed that the host supply the original event ID and the adapter add the task binding and delta sequence number. Hooks only request a save up to the same point. Without stable identity, the system may provide hints only. The chair also separated the source cursor from the sequence of changes retained in the tree and distinguished skipped invalid events from missing deliveries.
 
-### 3. 谁阻止恢复后做错事？
+### 3. Who prevents incorrect actions after recovery?
 
-接入评审提出首次工具前要完成恢复。安全评审要求后续每次读取、执行、回传和写入也检查权限，防止两次操作之间撤权。主持人采纳两者。首轮由宿主登记输入，执行侧检查是否已应用，记忆模块不能授予工具权限。缺少工具控制能力时禁用自动续做。
+The integration reviewer required recovery before the first tool call. The security reviewer called for permission checks on every subsequent read, execution, return of results, and write because permissions can change between operations. The chair adopted both requirements. On the first turn, the host registers the input and the execution layer checks whether it has taken effect. The memory module cannot grant tool access. Disable automatic resumption when the client cannot control tool execution.
 
-### 4. 已经交给子 Agent 的内容如何撤回？
+### 4. What happens when access is revoked after a subagent receives data?
 
-安全评审要求覆盖缓存和在途回传。接入评审说明已送入上下文的数据无法远程收回。决定隔离旧上下文、拒绝旧代次回传和写入，在剩余许可范围内重新构造输入。如果不能限制继续传播，就不能事先交付受限内容。
+The security reviewer included caches and results in transit. The integration reviewer explained that data already in a context cannot be recalled remotely. The group decided to isolate the old context, reject results and writes from earlier authorization generations, and rebuild the input from material still permitted. Withhold restricted content from the outset if onward transmission cannot be controlled.
 
-### 5. 是否应当会话一结束就自动并入本地库？
+### 5. Should sessions automatically write to the local store when they end?
 
-存储评审要求把最新权限、撤权顺序、批内冲突和未索引记录的检查放到提交点。主持人决定先建立自动候选流程。空闲只暂停，显式完成才能封批。缺少可持久化的计划和幂等回执时不能自动写入。去重与授权明确的新增项以后可以自动处理，争议和扩大偏好范围留给独立复核。
+The storage reviewer required checks at commit time for current permissions, revocation order, conflicts within the batch, and unindexed records. The chair prioritized automatic candidate generation. Inactivity only pauses a task. Sealing a batch requires explicit completion. Automatic writes require a durable plan and idempotent receipts. Future automation may handle new entries once deduplication and authorization are clear. Disputes and proposals to broaden a preference's scope require independent review.
 
-## 采纳与保留
+## Disposition of proposals
 
-| 建议 | 会后处理 | 复核位置 |
+| Proposal | Decision | Design sections |
 | --- | --- | --- |
-| 结构与节点知识树一致 | 采纳。运行控制字段单独保存，长期库不复制 | 设计第 2、6 节 |
-| 固定间隔自动全量总结 | 改为重要变化即时登记、普通增量轮末登记、周期性归纳 | 第 3、4 节 |
-| 压缩前尽量保存 | 采纳为补充触发。独立检查事件覆盖和恢复确认 | 第 5 节 |
-| 重启后自动恢复到最后检查点 | 只允许在持久模式核验后恢复。拒绝把旧摘要直接当新授权 | 第 5、6 节 |
-| 动态阈值优先 | 先与固定四轮公平比较。在不牺牲安全和成功率的条件下验证成本 | 第 8 节 |
-| 用真实会话试运行 | 留待单独授权。首轮仅用合成事件和隔离存储 | 第 8 节 |
+| Match the structure of the node knowledge tree | Accepted. Store runtime control fields separately and keep them out of the long-term store. | 2 and 6 |
+| Generate a full summary at fixed intervals | Register critical changes immediately and routine changes at turn end. Consolidate periodically. | 3 and 4 |
+| Save before compaction when possible | Use this as an additional trigger. Check event coverage and recovery acknowledgment independently. | 5 |
+| Restore the last checkpoint automatically after restart | Allow recovery only after verification in persistent mode. An old summary cannot grant fresh authorization. | 5 and 6 |
+| Prefer a dynamic threshold | First compare it fairly with a fixed four-turn interval. Measure cost with safety and success rates held steady. | 8 |
+| Run a trial on real sessions | Require separate authorization. Use only synthetic events and isolated storage in the first round. | 8 |
 
-**下一次评审核对的证据**包括压缩前后事件时序、无通知退路、最后一条用户限制漏送的模拟结果、跨会话和撤权测试、同批次恢复、正常推进与误阻塞、任务成本及漏记反例。用户只需处理授权范围变化和无法判定的高影响冲突。
+**Evidence for the next review** includes event timing before and after compaction, fallback behavior without notifications, and simulation results for a missing final user restriction. Reviewers also need cross-session and revocation tests, recovery of the original batch, correct progress and false blocks, task costs, and examples of missed information. Users need to resolve only changes in authorization scope and high-impact conflicts that the system cannot settle.

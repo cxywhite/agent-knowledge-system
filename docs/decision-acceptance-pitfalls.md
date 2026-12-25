@@ -1,32 +1,32 @@
-# 重大踩坑记录 · 概率决策模型验收
+# Lessons from acceptance testing of probabilistic decision models
 
-2026-12-23 · 知识库检索与证据判断 · 适用于模型接入、选型和阶段汇报
+2026-12-23 · Knowledge retrieval and evidence assessment · Model integration, selection, and progress reporting
 
-## 一、应测能力缺失时没有主动汇报
+## 1. The report omitted a required capability
 
-**现象**　上次汇报给出了分类准确率、概率校准和规则核验结果，漏报了专用决策模型没有部署、没有参与对照。用户追问后才核对到这项缺口。
+**What happened.** The previous report covered classification accuracy, probability calibration, and rule checks. It omitted a key finding. The team had neither deployed the dedicated decision model nor included it in the comparison. The team identified the gap only after the user asked about it.
 
-**原因**　把通用模型的选项打分、自然语言推断、专用决策头、最终业务动作合并成了一个完成状态。三分类正确数无法说明是否跑过专用模型，也看不出模型改变了哪些动作。
+**Cause.** A single completion status covered option scoring by a general-purpose model, natural language inference, a dedicated decision head, and the final application action. The number of correct three-way classifications revealed neither which model ran nor which actions changed.
 
-**改进**　逐个记录候选名称、来源、版本、运行位置、实际加载的权重、输入输出、决策头、概率到动作的规则、失败和缺项。模型只查到资料、已下载、已加载、已推理、有独立效果对照、已接入日用，这几种状态分别报告。指定模型缺失或由别的实现替代，主动说明差别和影响。
+**Correction.** For each candidate, record its name, source, version, runtime location, weights actually loaded, inputs, outputs, decision head, and rules for mapping probabilities to actions. Record failures and omissions. Report each milestone separately, from finding documentation through download, loading, inference, independent comparison, and integration into routine use. If a specified model is missing or another implementation takes its place, report the difference and its impact without waiting for a prompt.
 
-## 二、用合成题和自行出题代替真实问题验收
+## 2. The evaluation substituted synthetic and author-written questions for real user questions
 
-**现象**　上次使用合成题拟合温度并做留出评估。另用真实论文出题，作者和出题者没有提供实际用户提问记录。真实文档可以验证定位和引用，不能由此推断其他使用者的真实问题已经测过。
+**What happened.** The previous trial used synthetic questions for temperature fitting and holdout evaluation. A separate exercise used questions written about real papers. Neither the paper authors nor the question writers supplied records of actual user questions. The papers supported checks on locating and citing evidence. Whether the system could answer other users' real questions went untested.
 
-**原因**　只核对材料来源，漏查问题由谁提出、答案如何获得、曾否参与调参，以及人工完成了哪些关键步骤。
+**Cause.** The review verified the source material but missed who asked each question, how the answer was obtained, whether the case informed tuning, and which key steps people performed manually.
 
-**改进**　本轮效果实验只采用有出处的原始问题、原始断言、对应真实材料及已有人工标注。保留原有问题与证据配对。禁止编造反例、替换数字、自动改写或生成问题来补数量。分开记录自然提问、公开语料中的原始断言、本项目实际使用问题。无法取到合适数据就报告缺口，不能挪用另一类成绩。
+**Correction.** For this round of effectiveness testing, use only traceable original questions and claims, the corresponding real materials, and existing human annotations. Preserve the original question and evidence pairings. Never invent counterexamples, substitute numbers, automatically rephrase questions, or generate questions to increase the sample size. Track naturally occurring questions, original claims from public corpora, and questions from actual project use separately. If suitable data are unavailable, report the gap. Never substitute results from another category.
 
-## 每次交付对照清单
+## Checklist for each delivery
 
-| 必核项 | 记录内容 |
+| Check | What to record |
 | --- | --- |
-| 目标与范围 | 用户要验证的具体能力，哪些完成、哪些未完成 |
-| 来源 | 材料、原问题、标签、筛选、语言与使用限制 |
-| 实际执行 | 权重与版本、适配方法、硬件、推理成功数与失败数 |
-| 业务决策 | 原始分数、采用或转复核的阈值、正确采用、误放、遗漏 |
-| 独立性 | 调参和评估隔离，人工介入，公开数据可能被预训练见过 |
-| 交付边界 | 离线评测、正式入口、跨节点部署分开记录 |
+| Objective and scope | The capability the user requested and which parts were completed or left undone |
+| Provenance | Materials, original questions, labels, selection criteria, language, and use restrictions |
+| Execution | Weights and versions, adaptation method, hardware, and counts of successful and failed inferences |
+| Application decisions | Raw scores, thresholds for acceptance or referral to review, correct acceptances, false acceptances, and misses |
+| Independence | Separation of tuning and evaluation, human intervention, and possible exposure to public data during pretraining |
+| Delivery scope | Separate records for offline evaluation, the production interface, and cross-node deployment |
 
-上一阶段记录见[证据判断与图文引用试验](decision-trial.md)。原有结果保留，后续选型按本记录复核。
+The [trial on evidence assessment and references to text and figures](decision-trial.md) documents the previous phase. Retain those results and apply this checklist to future model selection.

@@ -1,69 +1,69 @@
-# 按需生长与跨领域检索
+# Expanding the knowledge base on demand and searching across domains
 
-[技术来源与取舍](technical-sources.md) 记录下文的资料编号。这里区分可检索记录、供核查的线索和已经验证的结论。
+[Technical sources and design choices](technical-sources.md) lists the source IDs used here. A searchable record can provide a lead for review. A verified conclusion requires evidence.
 
-## 跨节点原件请求的目标架构
+## Proposed architecture for requesting originals across nodes
 
 ~~~text
-共享知识库
-  标题、摘要、关键词、逻辑编号
-  真实路径与原件绑定只留在来源节点
-                  ↓
-             请求知识详情
-                  ↓
-              Agent Bridge
-            /              \
-        消息通道          数据通道
-            \              /
-                  ↓
-              原件所在节点
-                  ↓
-          本地身份与权限检查
-                  ↓
-          本地原件映射与版本校验
-                  ↓
-       ┌──────────┴───────────┐
-   回答或获准的章节           受控交付文件
+                    Shared knowledge base
+          Titles, summaries, keywords, logical IDs
+    Actual paths and bindings stay on the source node
+                              ↓
+                    Request record details
+                              ↓
+                         Agent Bridge
+                    /                  \
+            Message channel        Data channel
+                    \                  /
+                              ↓
+                  Node holding the original
+                              ↓
+              Check local identity and permissions
+                              ↓
+           Resolve the local binding and verify version
+                              ↓
+              ┌───────────────┴────────────────┐
+    Answer or authorized section     Controlled file delivery
 ~~~
 
-| 意图 | 来源节点负责 | 返回内容 |
-|---|---|---|
-| 询问知识 | 核对修订和允许回答的范围，必要时请来源 Agent 解释 | 经审阅的答案和逻辑来源 |
-| 读取章节 | 逐页检查章节、当前权限、争议状态和原件版本 | 获准片段或摘要 |
-| 获取原件 | 单独确认文件授权、目标、版本和接收范围 | 受限数据通道交付，回执核对 |
+| Request | Source node responsibilities | Response |
+| --- | --- | --- |
+| Ask a question | Verify the revision and permitted scope of the answer. Ask the source agent to explain if needed. | Reviewed answer and logical source reference |
+| Read a section | Check the section, current permissions, dispute status, and original version on every page. | Authorized excerpt or summary |
+| Obtain an original | Separately confirm file authorization, destination, version, and what the recipient may receive. | Delivery over a restricted data channel with receipt verification |
 
-发现记录不会授予读取或交付权限。错误信息、文件名、文档内嵌元数据也需审查。结果不明时先按原操作号或传输号对账。[现有实现](reference-nodes.md) 提供逻辑引用和本机受控回读。图中的跨节点三类交付仍需独立接入及验收。
+Discovering a record grants no permission to read or deliver it. Review error messages, filenames, and embedded document metadata as well. If the outcome is unclear, reconcile it first using the original operation or transfer ID. The [current implementation](reference-nodes.md) supports logical references and controlled local access to originals. Each proposed cross-node delivery path requires separate integration and acceptance testing.
 
-## 普通叶子和引用叶子如何生长
+## Developing ordinary and reference leaves
 
-以 [E01](technical-sources.md) 的任务转移为例。起点既可以是一段有出处的调度报告，也可以是某次开发中独立记录的经验。
+Consider task migration in [E01](technical-sources.md). Start with a sourced passage from a scheduling report or a lesson recorded independently during development.
 
-1. 留下能解决当前问题的最小记录。例如「改派任务时先估算数据搬运成本」。原件独立保存时只登记引用。
-2. 有人问「排队很久要不要换节点」，补一个问法。如果另一批问题集中在交接时如何避免重复执行，再增一个独立入口。
-3. 多个任务实际采用收益比较方法后，评估是否值得单独提炼。比较排队、数据准备、环境准备和执行的预计时间，再扣除换节点的交接开销。能并行的阶段避免重复计时，预测有误差时保留余量。旧任务是否已启动不明时先对账。
-4. 将「切换资源是否划算」作为跨项目假设，在模型加载、文件传输和任务调度中分别寻找支持和反例。若加载昂贵、数据不可移动或旧执行未释放，切换可能没有收益，甚至不可行。仅在独立验证后概括可迁移部分，保留各自的前提、版本和例外。
+1. Keep the smallest record that resolves the immediate problem, such as “Estimate data transfer costs before reassigning a task.” If the original is stored separately, register only a reference.
+2. When someone asks “Should I switch nodes if the queue is long?”, add that wording as an alias. If another group of questions concerns avoiding duplicate execution during handoff, add a separate entry point.
+3. Once several tasks have used the cost comparison, decide whether to document the method separately. Compare estimated times for queuing, data preparation, environment setup, and execution. Subtract the handoff overhead from the projected savings. Count overlapping stages only once and allow a margin for forecast error. If the original task may already have started, reconcile its status first.
+4. Test whether switching resources pays off across projects. Seek supporting evidence and counterexamples separately in model loading, file transfer, and task scheduling. High loading costs, immovable data, or resources still held by the original run can erase the benefit or prevent a switch. Generalize only after independent verification. Preserve each case's prerequisites, versions, and exceptions.
 
-同一修订、同一任务的多次有效采用计一次。普通阅读不计。当前离线规划默认三个不同任务后建议提炼，阈值可调整。相同原件的多个入口只算一个来源。跨任务次数无法代替跨项目独立证据。
+Count effective use of a revision once per task, regardless of repetition. Reading alone never counts. By default, the offline planner suggests extracting a separate lesson after three distinct tasks. The threshold is adjustable. Multiple entry points into one original count as a single source. Repeated use across tasks cannot establish independent evidence across projects.
 
-## 用一个问题寻找另一个领域的测量
+## Finding relevant measurements in another domain
 
-**问题**　多个 Agent 同时工作后，为什么完成得更慢？
+**Why does a task take longer when several agents work concurrently?**
 
-先查已有协作方案。若观察到并发请求共用同一推理设备，再追问「同时到达的请求是否在等待同一资源」。这时硬件并发压测中的吞吐、队列等待、尾延迟成为应复核的材料。如果服务端等待稳定，还应考虑串行依赖、外部限流、模型调用次数等解释。
+Start with existing coordination designs. If concurrent requests share an inference device, ask whether requests arriving together wait for the same resource. This makes throughput, queue time, and tail latency from hardware concurrency tests worth reviewing. If server-side wait times remain stable, also check serial dependencies, external rate limits, and the number of model calls.
 
-[离线试验](../src/agent_knowledge/search/association.py) 借鉴 R05 与 R06。在当前任务推理中顺带生成一个围绕机制的补查问题。给定已审阅的机制标签、已确认条件及已授权的当前修订，跨一个领域寻找至多一个候选。返回共同机制、必要条件和待核实标志，主检索结果保持原位。复核原文、硬件型号、版本、请求分布和测量条件后才决定是否采用。
+The [offline trial](../src/agent_knowledge/search/association.py) draws on R05 and R06. Form one follow-up question about the mechanism while reasoning through the current task. Given reviewed mechanism tags, confirmed conditions, and authorized current revisions, search one other domain for at most one candidate. Return the shared mechanism, prerequisites, and a flag for verification. Keep the main results in place. Review the original, hardware model, versions, request distribution, and measurement conditions before deciding whether to use the candidate.
 
-[合成样例](../tests/test_association.py) 有四条记录。直接搜索多 Agent 变慢时找不到设备压测。补查并发压测且确认共用设备后能找到该条。设备隔离、条件不足、记录不可见或修订不匹配时放弃。这里的机制标签和补查问题由人预先给出，试验检验的是候选筛选过程，不衡量自动发现未知机制的能力。相同机制可以复用，无需预先登记每一对知识之间的连线。
+The [synthetic example](../tests/test_association.py) contains four records. A direct search for a multi-agent slowdown misses the device stress test. A follow-up search for concurrent load tests finds it once device sharing is confirmed. Skip the lead if devices are isolated, conditions are insufficient, the record is hidden, or the revision differs. People supplied the tags and follow-up question in advance. The trial evaluated candidate filtering. Automatic discovery of unknown mechanisms was outside its scope. A shared mechanism can connect records without registering every pair in advance.
 
-## 下一优先项：本机嵌入检索对照
+## Next priority for local embedding retrieval
 
-- 保持同一语料修订、权限集合和候选预算，分别测试词法、纯向量、混合、混合加条件补查。把直接回答与跨领域线索分开评分。
-- R07 为待评估候选。优先核实本机 CPU 路线，权重、推理运行时、版本和许可经核对后再采用。只为获准的短文本建本地向量，按修订、作用域、模型和预处理版本隔离。权限变化先失效旧候选。
-- 稀有技术标识和版本号保留精确匹配通道。代词、改写、跨主题问题重点观察向量召回。无答案、同词不同义、否定条件和设备隔离作为负例。测试问题与同义问法按来源分组，调参和最终评估使用不同组。
-- 当前接口接受预计算向量，按限定词和任务条件筛选，再融合排名。单测使用手工向量，未测真实模型质量。比较前三条召回、错误提示、漏拒、每项有效任务 Token、模型调用次数、冷启动和热查询延迟、CPU、内存、磁盘及增量更新成本。数据不足时记录单题结果，保留词法回退。
+- Compare lexical search, vector search alone, hybrid search, and hybrid search with a conditional follow-up. Hold the corpus revision, permission set, and candidate budget fixed. Score direct answers separately from cross-domain leads.
+- R07 is a candidate for evaluation. Check local CPU inference first. Verify the weights, inference runtime, versions, and license before adoption. Create local vectors only for authorized short texts. Isolate them by revision, scope, model, and preprocessing version. When permissions change, invalidate old candidates first.
+- Keep exact matching for rare technical identifiers and version numbers. Examine vector recall for pronouns, paraphrases, and questions spanning topics. Negative cases cover unanswerable questions, ambiguous terms, negated conditions, and isolated devices. Group questions and paraphrases by source. Use different groups for tuning and final evaluation.
+- The current interface accepts precomputed vectors, filters by required terms and task conditions, then combines rankings. Unit tests used hand-coded vectors and left actual model quality unmeasured. Compare recall in the top three, misleading suggestions, failures to abstain, tokens per accepted task, model calls, cold-start and warm-query latency, CPU, memory, disk use, and incremental update cost. Record individual results when data are sparse. Retain lexical search as a fallback.
 
-## 为什么副本还能用，旧提交却要重查
+## When a cached summary remains valid but a submission needs rechecking
 
-写作目录有「图表引用」和「报告语气」两个子项。今天只更新显卡测试目录，若写作目录、两个子项、控制状态和读者权限都相同，已经审阅的写作摘要可以复用。旧的提交申请仍然引用昨天的目录版本，需要按当前快照重新校验。校验可以由程序完成，无需请模型重写。
+Suppose the writing directory has two children, “Figure citations” and “Report tone.” Today only the GPU testing directory changes. The reviewed writing summary remains reusable if the writing directory, both children, control state, and reader permissions are unchanged. A pending submission still refers to yesterday's directory version. Software can revalidate it against the current snapshot without asking a model to rewrite it.
 
-若写作目录新增「引用规范」，或者某项变为不可见，旧摘要就不能继续使用。此时缺少 Agent 也能列出当前获准的标题和入口，稍后再补摘要。缓存由调用方保管，规划器只判断是否可复用和是否需要复核。详见[缓存及过期测试](../tests/test_summary_plan.py)。
+If the writing directory gains a “Citation style” entry or an item becomes hidden, stop using the old summary. Even without an agent, the system can list currently authorized titles and entry points and provide a summary later. The caller manages the cache. The planner only determines whether reuse is permitted and review is necessary. See the [cache and expiration tests](../tests/test_summary_plan.py).

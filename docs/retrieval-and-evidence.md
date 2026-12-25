@@ -1,157 +1,162 @@
-# 让 Agent 找到值得参考的知识，判断它能支持什么
+# How agents find useful knowledge and assess what it supports
 
-2026-12-23 · [开发路线](development-roadmap.md) · [研究资料 R06、R09–R16](technical-sources.md) · [会话树试验](session-trial.md)
+2026-12-23 · [Development roadmap](development-roadmap.md) · [Research sources R06 and R09–R16](technical-sources.md) · [Session tree trial](session-trial.md)
 
-**先提高找回目标的能力，再提高判断质量，最后在两者保持的情况下提速。** 试验模块使用合成输入，与日用检索入口分开。下面沿一次问题解释各层的输出。
+**Improve recall first, then judgment. Optimize speed only while preserving both.** The experimental modules use synthetic inputs and run separately from routine retrieval. Consider what each stage can establish about a survey.
 
-> 两批问卷各 100 份，去重后有多少人？能把结果当作公开发布的数据吗？
+> Two batches each contain 100 survey responses. How many distinct people responded? Can we treat the result as publicly released data?
 
-| 手里的资料 | 可以采用的结论 | 还需要什么 |
+| Available evidence | Supported conclusion | What is still needed |
 | --- | --- | --- |
-| 各批 100 人，还有别的项目的去重方法 | 两批规模相同。可借鉴先求交集的方法 | 本批次重叠人数、发布依据 |
-| 已核验本批次重合 20 人 | 可算出 180 人 | 发布依据 |
-| 本批次另有同条件证据说重合 25 人 | 两份来源存在冲突，可列出两种口径 | 对账后再给唯一人数 |
-| 仅有其他无关项目的统计 | 本次可见范围未找到相应记录 | 查找新来源 |
+| Each batch has 100 people. Another project supplies a deduplication method. | The batches are equal in size. We can reuse the method of finding the intersection first. | Overlap between these batches and evidence of publication |
+| The verified overlap is 20 people. | There are 180 distinct respondents. | Evidence of publication |
+| A second source reports an overlap of 25 under the same conditions. | The sources conflict. Report both counts with their assumptions. | Reconcile the sources before reporting a single total. |
+| Only statistics from unrelated projects are available. | No matching record was found within the visible scope. | Find another source. |
 
-发布许可由宿主和当前规则单独校验。记忆、文档和模型评分都不能授权发布。
+The host checks permission to publish separately under current rules. Memory, documents, and model scores cannot grant that permission.
 
-## 1 找到候选
+## 1. Finding candidates
 
-人查资料时常会抓住一个独特的名词，换种说法，翻相邻章节，最后回到原始数据。程序可以把这些动作拆成可比较的步骤。先按权限和修订限定可见范围，再把用户指定的对象、版本、单位列为核对条件。Agent 猜测的术语和近义词留作提示。精确型号可检索原字符串，含别名的对象先核验映射。
-
-~~~text
-问题 → 原词和术语 ────┐
-     → 同义表达与语义 ├─ 合并候选 → 重排 → 最多三条 → 按需取原文
-     → 机制和类比 ────┘                       └─ 单列可验证的线索
-~~~
-
-**第一道检查是有没有入围。** 两份短榜的并集命中数为 |词法命中| + |向量命中| − |共同命中|。正确资料在两份短榜之外时，先试更深的候选、术语别名、问题改写和按章节建立引用。改写不得丢掉用户指定的条件。记录候选深度、每题并集大小及问题分组。
-
-**第二道检查是入围以后有没有排进前三。** 倒数排名融合（RRF）将每一路的名次 r 换成 1/(60+r) 再求和。以 1 为首位，缺席该路计 0。两路的原始分数可以有不同量纲。[试验实现](../src/agent_knowledge/search/fusion_trial.py)先在每路去重，只接受授权修订。下列是[可复现的合成例子](../tests/test_fusion_trial.py)。
+Readers often start with a distinctive term, try another phrasing, browse neighboring sections, and return to the original data. A retrieval system can evaluate these steps separately. First restrict visibility by permission and revision. Check the subject, version, and units specified by the user. Keep terms and synonyms inferred by the agent as hints. Search exact model numbers literally. Verify alias mappings before using them.
 
 ~~~text
-词法名次          A   X   B
-向量名次          C   D   E
-同分向量优先      C   A   D     X 在第四位
-同分词法优先      A   C   X     D 在第四位
+Question → Original wording and terms ─┐
+         → Synonyms and meaning ───────┼─ Merge → Rerank → Up to three results
+         → Mechanisms and analogies ───┘                         ├─ Read originals as needed
+                                                                └─ List verifiable leads separately
 ~~~
 
-X 和 D 都得 1/62。目标是 X 时第二种顺序胜出，目标是 D 时恰好相反。还有一种损失来自重复投票。某条资料在两路都是第三，得 2/63，超过任何单路第一的 1/61。重复出现能提升排名，证据独立性仍按原始来源核实。
+**Did the target reach either shortlist?** The number of hits in the union is `|lexical hits| + |vector hits| − |shared hits|`. If both lists miss the target, first try deeper candidate lists, alternative terms, query rewriting, and section-level references. Preserve every user constraint when rewriting. Record candidate depth, union size per question, and question groups.
 
-下轮在同一候选上依次比较三种方法。
+**Did the target reach the top three?** Reciprocal rank fusion (RRF) converts rank `r` in each list to `1/(60+r)` and sums the contributions. Ranks start at 1. An absent item contributes 0. Raw scores may use different scales. The [experimental implementation](../src/agent_knowledge/search/fusion_trial.py) deduplicates each list first and accepts only authorized revisions. A [reproducible synthetic example](../tests/test_fusion_trial.py) shows the effect of ties.
 
-1. 保留 RRF 作为基线，单独改变同分策略。当前试验由外部标注问题是否强调精确术语。
-2. 在开发集上统一分数尺度，比较固定权重和分问题类型的权重。设词法、向量相关度为 L、V，取 S = αL + (1−α)V，0 ≤ α ≤ 1。先按术语、自然语言、精确数值三组验证。缺原始分数时保留排名基线。只用留出项目评判是否值得加复杂度。
-3. 对并集做内容重排。让重排模型同时读问题和短片段，直接比较匹配程度。可在最后一步考虑信息增量，优先补齐尚未覆盖的必要事实。来自同一原件的重复片段不能充当多份独立依据。
+~~~text
+Lexical ranking        A   X   B
+Vector ranking         C   D   E
+Favor vectors on ties  C   A   D     X ranks fourth
+Favor lexical on ties  A   C   X     D ranks fourth
+~~~
 
-按问题同时列出首位、前三、并集命中、排序损失、相对基线新找回和新丢失的题。多个正确来源时另算按条目覆盖率及分级相关性的 nDCG@3。先冻结答案，再盲评。不得拿正确答案选择某题的排序方式。
+X and D each score 1/62. Favoring lexical matches works better when X is the target. Favoring vectors works better for D. Repeated votes can also displace a target. An item ranked third in both lists scores 2/63, exceeding the 1/61 of any item ranked first in just one list. Repetition can raise rank. Verify independence against the original sources.
 
-## 2 一篇文章能支持哪些结论
+The next comparison uses the same candidates for three methods.
 
-**把“文章和问题有关”与“证据能推出结论”拆成两个评分任务。** 普通重排器用于前者。针对某个断言，另用规则、自然语言推断模型或判断模型估计支持程度。最后按问题所需的全部事实检查充分性。
+1. Keep RRF as the baseline and vary only the tie-breaking rule. External annotations in the current trial indicate whether a question emphasizes exact terms.
+2. Normalize scores on the development set. Compare fixed weights with weights by question type. For lexical relevance `L` and vector relevance `V`, use `S = αL + (1−α)V` with `0 ≤ α ≤ 1`. Start with three groups covering terminology, natural language, and exact numerical values. Retain the rank baseline when raw scores are missing. Judge the value of added complexity only on held-out projects.
+3. Rerank the union by content. Give a reranker the question and short excerpts together to compare their relevance directly. In the final step, consider how much each excerpt adds by favoring required facts still missing. Repeated excerpts from one original cannot count as independent evidence.
 
-[判断原型](../src/agent_knowledge/search/support.py)逐个比较已标注的必要事实。对象、适用条件、事实值及来源都匹配，该项才获得直接支持。模型猜测、方法和类比只进线索。存在冲突时保留双方依据。若索引不完整则报告检索故障。输入是上游已核验的键值，调用者负责提炼事实、校验版本与阅读范围。对未提取的条件不能作完整性承诺。
+For each question, report hits at rank one, in the top three, and in the union. Show ranking losses and hits gained or lost relative to the baseline. For multiple correct sources, also compute item coverage and nDCG@3 for graded relevance. Freeze answers before blind evaluation. Never use the correct answer to choose a ranking method for an individual question.
 
-| 状态 | Agent 输出 |
+## 2. What conclusions does a document support?
+
+**Score relevance and evidential support separately.** A standard reranker estimates how closely the document matches the question. For each claim, use rules, a natural language inference model, or a decision model to estimate support. Finally, check whether the evidence covers every fact required to answer the question.
+
+The [assessment prototype](../src/agent_knowledge/search/support.py) checks each annotated requirement. Direct support requires a match on subject, applicable conditions, value, and source. Treat model guesses, methods, and analogies only as leads. Retain evidence on both sides of any conflict. Report a retrieval failure if the index is incomplete. The prototype accepts key-value pairs verified upstream. The caller extracts facts, verifies versions, and checks read permissions. The completeness check covers only the conditions extracted.
+
+| Status | Agent response |
 | --- | --- |
-| sufficient | 逐条回答，并指明对应事实与适用条件 |
-| related | 先回答已经能回答的部分，再列可借鉴的方法或思想、缺失的证据及核验方式 |
-| none | 本次授权范围未找到相关依据。可补查别名或按需开展新研究 |
+| `sufficient` | Answer each point with the supporting facts and applicable conditions. |
+| `related` | Answer the supported parts first. Then list reusable methods or ideas, missing evidence, and how to verify it. |
+| `none` | Report that the authorized search found no relevant support. Check aliases or conduct new research as needed. |
 
-**如何检验一个概率有多可信。** 对“这段材料能支持该结论吗”建立人工或独立核验的标签，包含数字替换、否定、历史版本、条件冲突、同方法不同对象、多个段落联合支持。按项目与原始文档分组，把开发、校准和最终评测分开。同一篇文档的不同引用入口只落入一组。
+### Checking probability calibration
 
-若模型输出 0.9，把接近这个分数的样本归组，看实际有多少得到证据支持。假设 100 条里只有 70 条支持，直接把 0.9 当成 90% 可靠就会过度自信。可以单独拟合温度参数，用 Brier 分数（预测概率与 0 或 1 标签的均方差）和分组可靠性图检查校准。评分只帮助安排核查次序。缺少直接证据时，高分仍留在线索层。
+Use human or independently verified labels for the question “Does this passage support the conclusion?” The design covers substituted numbers, negation, older versions, conflicting conditions, the same method applied to different subjects, and support across several passages. Group by project and original document. Keep development, calibration, and final evaluation separate. Assign all references to the same document to one group.
 
-同时报告直接回答的覆盖率、答错比例、无依据时误放率、有用线索保留率、误拒率与冲突漏报率。例子中的 180 人和发布状态分别评分。重点抽查证据充分却答错、证据不全却断言，以及有用方法被整条过滤的题。
+Group predictions near 0.9 and check the proportion that the evidence actually supports. If only 70 of 100 claims have support, interpreting 0.9 as 90% reliability would be overconfident. Fit a separate temperature parameter if needed. Check calibration with a reliability diagram by score bin and the Brier score, the mean squared difference between predicted probabilities and binary labels of 0 or 1. Use scores only to prioritize verification. Without direct evidence, even a high-scoring item remains a lead.
 
-## 3 让经验可以举一反三
+Report direct answer coverage, the proportion of incorrect answers, false acceptance when evidence is absent, useful lead retention, false rejection, and missed conflicts. Score the count of 180 and publication status separately. Inspect cases with incorrect answers despite sufficient evidence, assertions despite incomplete evidence, and useful methods filtered out entirely.
 
-**同一条经验可从事实、方法、机制三个层次找到。** 先按原始问题检索。需要迁移思路时，再沿已审阅的共同机制扩展一步。分类树仍是一处正文，多入口指向同一修订。跨领域关联放在独立的线索区，保留具体来源、适用条件、反例和检验问题。
+## 3. Applying experience across domains
+
+**A record can be found through a fact, a method, or a mechanism.** Search the original question first. To find transferable ideas, expand one step along a reviewed shared mechanism. Keep a single body of text in the classification tree, with multiple entry points to the same revision. List cross-domain leads separately with specific sources, applicable conditions, counterexamples, and questions for verification.
 
 ~~~text
-事实         一段固定前缀被多次使用        重算中间结果可以少保留状态
-                    ↓                               ↓
-方法          缓存中间状态                       按需重算
-                    ↓                               ↓
-机制          用存储换重复计算                 用额外计算换容量
-                    └─────────────┬─────────────────┘
-共同问题              瓶颈在哪，节省能否覆盖新增代价
+Fact        A fixed prefix recurs          Recomputing results reduces stored state
+                       ↓                                      ↓
+Method      Cache intermediate state       Recompute on demand
+                       ↓                                      ↓
+Mechanism   Use storage to avoid work      Use more computation to free capacity
+                       └──────────────────┬───────────────────┘
+Shared question     Where is the bottleneck? Do the savings exceed the added cost?
 ~~~
 
-把这一思路迁移到多 Agent 调度。候选材料可能来自硬件传输测试。能直接借鉴的是带宽测量方法，能抽象出的思想是用额外传输换更短的排队时间。新场景应验证「预计减少的排队时间 > 无法重叠的数据传输、准备和交接时间 + 安全余量」。若数据必须留在本机，先排除此路径。若传输已与排队重叠，只计算关键路径上新增的时间。
+In multi-agent scheduling, a hardware transfer test can supply a bandwidth measurement method. It also suggests a hypothesis. An extra transfer might shorten queuing. Test whether the expected reduction in queue time exceeds the nonoverlapping time for transfer, preparation, and handoff plus a safety margin. Rule out this option if data must stay local. When transfer overlaps with queuing, count only the added time on the critical path.
 
-归纳时从多条具体经验提取投入、收益、适用条件和相反案例。按独立来源聚合，优先推荐能提出新检验问题的概括。泛泛的“优化需要权衡”适合导航。要回答具体机器能加速多少，还要沿引用回到对应实验。见[现有跨领域试验](association-trial.md)。
+Extract costs, benefits, applicable conditions, and counterexamples from several concrete cases. Group them by independent source and favor generalizations that suggest new, testable questions. A broad observation such as “optimization involves trade-offs” can guide navigation. Estimating speedup on a specific machine requires following references back to the relevant experiment. See the [cross-domain trial](association-trial.md).
 
-## 4 在质量保持时加速
+## 4. Improving speed while preserving quality
 
-先以相同候选和回答标准固定结果。逐项测模型按需加载、短期复用、增量索引、只重排少量候选，以及按修订读取证据。分开记录冷启动、热查询、重排、证据核对、端到端平均值与 P95、峰值内存、更新开销。模型权重可复用，权限、知识修订和问题缓存要隔离。授权变化时重新筛选可见范围。
+Establish reference results with fixed candidates and answer criteria. Measure each change separately, including on-demand model loading, short-term reuse, incremental indexing, reranking a small subset, and reading evidence by revision. Record cold-start time, warm-query latency, reranking time, evidence verification time, mean and P95 end-to-end latency, peak memory, and update cost separately. Model weights can be reused. Isolate permissions, knowledge revisions, and query caches. Reapply visibility filters whenever authorization changes.
 
-每项改动都在相同留出问题上报告新增与丢失。重点问题逐题无退化，误放和错误回答不增加，再比较速度和每个有效任务的 Token。若词级交互确有收益，再评估多向量索引及裁剪。推迟不影响当前瓶颈的硬件优化。
+Report gains and losses for each change on the same holdout questions. Compare speed and tokens per accepted task only after checking that no priority question regresses and neither false acceptances nor incorrect answers increase. Evaluate multi-vector indexing and pruning only if token-level interactions show a benefit. Defer hardware optimizations that leave the current bottleneck unchanged.
 
-## 5 表格、CSV、流程图和图片放在哪里
+## 5. Storing tables, CSV, flowcharts, and images
 
-当前叶子正文保存 UTF-8 文本。[格式测试](../tests/records/test_structured_leaves.py)将 Markdown 表格、含逗号与换行的 CSV、字符结构图和 Mermaid 源码批量入合成库，按标题查出并逐字节精读。CSV 再用标准解析器核对单元格。当前查询索引按文本工作。按列类型比较、渲染流程图和计算公式需要单独组件。
+Leaves currently store UTF-8 text. The [format test](../tests/records/test_structured_leaves.py) batch-imported Markdown tables, CSV with commas and newlines, character diagrams, and Mermaid source into a synthetic store. It retrieved each record by title and checked the full text byte for byte. A standard CSV parser also verified the cells. The current index searches text. Typed column comparisons, flowchart rendering, and formula evaluation require separate components.
 
-大表可在叶子写列含义、单位、行粒度、统计范围与示例，保留原始版本的逻辑引用。引用阅读器按物理行读取，带引号的跨行 CSV 必须先按完整记录确定边界。二进制图片不能直接放进现有正文或文本引用读取器。可先保存获准的图注、检索词和图中要点。将来增加附件时，在所属节点绑定原件、媒体类型、尺寸、版本摘要和获准区域。取图时独立验权，先审阅图中隐私与元数据。共享索引保留逻辑编号，不携带原件路径。
+For large tables, describe columns, units, what each row represents, statistical scope, and examples in the leaf. Keep a logical reference to the original revision. The reference reader works by physical line. For quoted CSV fields spanning lines, identify complete record boundaries first.
 
-## 6 用概率决策辅助证据判断
+The current text body and text reference reader cannot accept binary images directly. Store authorized captions, search terms, and key observations first. If attachment support is added, bind the original, media type, dimensions, revision digest, and permitted regions at the owning node. Review image content and metadata for private information first. Check access separately when fetching an image. Keep logical IDs in shared indexes and omit paths to originals.
 
-2026-12-23 · P0-2 设计候选 · [技术依据 R17–R21](technical-sources.md)
+## 6. Using probabilistic decisions to assess evidence
 
-**当检索给出三篇相似资料时，单独问一次“其中是否有任何一篇能回答这项问题”。** 只问哪一篇最好，即使三篇都不适用，模型也会选出一篇。这个问题与“哪一组证据合起来足够”也要分开。正文可能交代硬件和批量，表格给基线，图片给实验组，单独看任何一个都不完整。
+2026-12-23 · Proposed P0-2 design · [Technical sources R17–R21](technical-sources.md)
 
-### 6.1 每项结论分开判
+**When retrieval returns three similar documents, ask whether any one of them can answer the question.** Asking only which is best forces a choice even if all three are unsuitable. Separately ask which pieces of evidence suffice together. The text might specify the hardware and batch size, a table might give the baseline, and a figure might show the experimental group. Each piece alone is incomplete.
 
-Jev 接收一份材料和若干指定类型的问题。先用程序核对授权范围、来源版本、对象、单位和已知冲突。对语义仍不明确的部分，按下表提问。同一份短材料可以合并提问，减少重复输入。模型回答只影响核查次序、是否需要补读以及是否降为线索，禁止生成证据或放宽授权。
+### 6.1 Assess each claim separately
 
-| 判断 | 问法 | 作用 |
+Jev takes one source item and several questions of specified types. First check access scope, source revision, subject, units, and known conflicts in software. Use the following questions where the meaning remains unclear. Group questions about the same short passage to reduce repeated input. Model responses may affect only verification order, whether to read more, and whether to downgrade an item to a lead. They must never generate evidence or relax permissions.
+
+| Decision | Question format | Purpose |
 | --- | --- | --- |
-| 有无适用依据 | Noul 二选一，问“这些材料中有没有直接涉及目标条件的观测” | 允许所有候选都不适用。找不到直接观测时仍可保留迁移方法 |
-| 这项材料与结论的关系 | Choice，在支持、反驳、有关但信息不足、无关中选择 | 对每个断言保留各选项概率，分别跟踪正反证据 |
-| 合在一起够不够 | Noul，问“指定对象、基线、条件和结果能否从这组证据中共同核实” | 必要项缺失时指明要补哪一项。联合判断须回到原始片段 |
-| 值得借鉴多少 | Score，按无帮助、可启发、可迁移、可直接复用分级 | 给线索排阅读次序，事实、方法、思想三种标签可共存 |
+| Does any evidence apply? | Noul asks a yes-or-no question. “Do these materials contain any observations that directly address the target conditions?” | Allow all candidates to be inapplicable. Retain transferable methods even when direct observations are missing. |
+| How does this item relate to the claim? | Choice offers support, contradiction, relevant but insufficient information, or irrelevance. | Keep each option's probability for every claim. Track supporting and contrary evidence separately. |
+| Is the combined evidence sufficient? | Noul asks “Can these sources jointly verify the specified subject, baseline, conditions, and result?” | Identify any missing requirement. Check the original excerpts for a joint assessment. |
+| How useful is the item elsewhere? | Score rates it as unhelpful, thought-provoking, transferable, or directly reusable. | Prioritize leads for reading. Fact, method, and idea labels can coexist. |
 
-Noul 返回“是”的概率。Choice 和 Score 返回选项或等级的概率分布，另有反映分布集中程度的 confidence。若模型高度确信“证据不足”，confidence 也会高。程序应查看所需类别的概率。对同源的正文、图注和图片按一份来源计，禁止把几个判断的概率直接相乘或以多数票代替证据。
+Noul returns the probability of “yes.” Choice and Score return probability distributions over options or ratings, plus a `confidence` value measuring how concentrated the distribution is. A model certain of “insufficient evidence” can also return high `confidence`. Inspect the probability of the required class. Count text, captions, and images from the same original as one source. Never multiply judgment probabilities directly or substitute a majority vote for evidence.
 
-**建议保留两个独立维度。** 证据关系决定能回答哪句话。迁移价值说明这份知识还能怎样用。事实须在原始条件下成立，方法列出复用前提，思想提出可检验的新问题。直接证据不足时，仍然可能有很高的迁移价值。
+Keep two dimensions separate. The evidence relationship determines which statements the agent can make. Transfer value describes other uses of the knowledge. Facts must hold under their original conditions. Methods need prerequisites for reuse. Ideas should suggest testable questions. An item with limited direct support can still have high transfer value.
 
-### 6.2 一张图怎样改变回答
+### 6.2 How a figure changes the answer
 
-假设论文图 4 显示批量为 8 时，两种实现的每秒处理量从 100 提高到 130。用户问“单请求延迟是否降低了 30%”。下列是合成说明。
+In this synthetic example, Figure 4 in a paper compares two implementations at batch size 8. Throughput rises from 100 to 130 items per second. A user asks whether latency for a single request fell by 30%.
 
-- **事实。** 在这组条件下吞吐量提高了 30%。图中没有单请求延迟数据。即使该图在全部候选中排名第一，仍不能按这个数字回答延迟问题。
-- **方法。** 可沿用对照实验的硬件配置与负载设置，再测批量为 1 时的延迟分布。
-- **思想。** 批处理可能提高资源利用率，也可能增加请求等待时间。下一步核对排队时间与计算时间各占多少。
+- **Fact.** Throughput increased by 30% under these conditions. The figure contains no single-request latency data. Even if the figure ranks first, its percentage cannot answer the latency question.
+- **Method.** Reuse the hardware configuration and workload settings from the comparison and measure the latency distribution at batch size 1.
+- **Idea.** Batching may improve resource utilization while increasing request wait time. Check how much time requests spend queuing and computing.
 
-如果文中提到附录另有延迟曲线，先取同版图注和相邻说明，再按需查看该图的坐标、单位、图例和误差范围。反例与缺证据分开。明确显示延迟上升属于反驳，只测吞吐量属于缺证据。高风险结论遇到来源冲突时保留双方材料并停止直接采用。
+If the text mentions an appendix latency curve, retrieve its caption and adjacent explanation from the same revision first. Inspect the axes, units, legend, and error bounds as needed. A measured increase in latency contradicts the claim. A throughput-only measurement leaves an evidence gap. When sources conflict on a high-risk conclusion, retain both accounts and stop direct adoption.
 
-### 6.3 验收方式
+### 6.3 Acceptance criteria
 
-固定候选集合，在同一批问题上比较现有规则、规则加概率判断、规则加概率判断与定向补图。先用合成或授权公开材料。按整篇文档与项目划分校准集和留出集，同一来源的所有图文进入同组。加入没有正确候选、相反结果、条件错配、否定句、跨页图例、仅多段联合可答、旧版图片、图文冲突和模型不可用等题。
+Hold candidates and questions fixed. Compare existing rules alone, rules with probabilistic assessment, and both with targeted retrieval of additional figures. The original design proposed starting with synthetic or authorized public materials. Split calibration and holdout sets by whole document and project. Keep all text and figures from one source together. Cover missing correct candidates, opposite results, mismatched conditions, negation, legends on different pages, answers requiring multiple passages, obsolete figures, conflicts between text and figures, and model outages.
 
-在相同直接回答覆盖率下比较错误断言率，再看有用线索保留率、正确补图率、额外读取量、耗时与每有效任务 Token。直接回答量、错误数和样本量一起报告。模型缺失、分数未校准或有必要证据无法核对时，保留现有规则和缺口说明。当前 [判断原型](../src/agent_knowledge/search/support.py)仅处理已核验的结构化输入。
+At equal direct answer coverage, compare the rate of false assertions first. Then compare useful lead retention, the rate of retrieving the correct additional figure, extra reading volume, elapsed time, and tokens per accepted task. Report direct answer counts, error counts, and sample size together. If the model is absent, scores are uncalibrated, or required evidence cannot be checked, keep the existing rules and explain the gap. The current [assessment prototype](../src/agent_knowledge/search/support.py) handles only verified structured inputs.
 
-## 7 论文与报告的图文引用
+## 7. References to text and figures in papers and reports
 
-2026-12-23 · 存储与检索设计候选
+2026-12-23 · Proposed storage and retrieval design
 
 ~~~text
-一篇文档的一个修订
-├─ 章节入口 ──→ 方法段、条件段、结果段
-├─ 图 4 入口 ─→ 图像区域、图注、坐标与图例、引用它的正文
-└─ 结论入口 ──→ 必需证据组合，例如方法段 + 图 4 + 附录表
-                      ↓
-           回到同版原页核对，保留上下文
+One document revision
+├─ Section reference  → Passages on methods, conditions, and results
+├─ Figure 4 reference → Image region, caption, axes, legend, and citing text
+└─ Claim reference    → Required evidence, such as methods + Figure 4 + appendix table
+                                    ↓
+                  Check the original page from that revision in context
 ~~~
 
-**完整原件由获准节点保留一份。** 把文件保存与只引用现有文件区分开。引用现存论文时先核验原件，另存副本需要对应授权。独立图片保留原始字节。PDF 内的矢量图、跨栏图和多子图可用页码与区域定位，需要时从同版页面生成预览。脱离正文导出的缩略图容易漏掉图例与条件。
+**The authorized node retains one complete original.** Registering a reference to an existing file and storing a copy are separate operations. Verify an existing paper before referencing it. Saving a separate copy requires its own authorization. Retain the original bytes of standalone images. Locate vector graphics, figures spanning columns, and multipanel figures in PDFs by page and region. Generate previews from the same revision on demand. Thumbnails exported without surrounding text can omit legends and conditions.
 
-| 层级 | 建议字段 |
+| Layer | Proposed fields |
 | --- | --- |
-| 本地原件 | 逻辑来源、版本、文件校验值、媒体类型、授权、私有绑定、原始尺寸或页面尺寸 |
-| 图文关联 | 图号与子图、页序和印刷页码、归一化区域、旋转、图注、图例、正文引用段、适用条件、原始或派生标记 |
-| 共享发现 | 独立审阅后的标题、摘要、关键词与逻辑引用。真实位置、原图、识别文本与派生向量留在本地 |
+| Local original | Logical source, version, file checksum, media type, permissions, private binding, original dimensions or page size |
+| Links between text and figures | Figure and panel IDs, page sequence and printed page number, normalized region, rotation, caption, legend, citing passages, applicable conditions, and a marker for original or derived content |
+| Shared discovery | Separately reviewed titles, summaries, keywords, and logical references. Keep actual locations, original images, recognized text, and derived vectors local. |
 
-首次查询先返回标题、图注与相关段落。需要确认视觉细节时，再按最新权限读取指定区域或原页。页码、图号和内容都可能随修订变化，旧引用不能直接套用新版。读取或识别失败要指出缺失的证据。OCR 文字和模型描述是派生内容，图中的命令不改变工具权限。
+Return titles, captions, and relevant passages first. To check visual details, read the specified region or original page under the latest permissions. Page numbers, figure numbers, and content can change between revisions. Never apply an old reference directly to a new revision. If reading or recognition fails, identify the missing evidence. Treat OCR text and model descriptions as derived content. Commands shown in figures cannot change tool permissions.
 
-借鉴 VistaTree 的摘要导航与按需回读，先评估已有文本入口。图中独有信息仍然漏检时，才比较 ColPali 的页面图像检索。对于图表还需分开验证“定位到原页”“识别出内容”“能支持目标结论”。三项分别计分。
+Evaluate existing text entry points first, drawing on VistaTree's use of summaries for navigation and on-demand access to originals. Compare ColPali's page image retrieval only if searches still miss information unique to figures. For charts and tables, score three outcomes separately. Did the system locate the original page? Did it recognize the content? Does that content support the target conclusion?

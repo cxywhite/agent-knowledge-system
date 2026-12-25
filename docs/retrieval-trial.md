@@ -1,43 +1,47 @@
-# Agent 检索试用与反馈
+# Agent retrieval trial and feedback
 
-## 给正在做任务的 Agent
+## During a task
 
-1. 只在已获准的范围检索。保留用户的症状和关键限定词，q 写成简短问题。hints 按当前任务补充对象和现象，最多四项。must 只写确定的必要概念。不要先看答案再构造测试题。
-2. 新任务默认不继承上一会话的提示词。续聊可复用同一项目、同一任务中已证实的术语。歧义词先检查当前语境，跨项目不沿用。每个 Agent 可以选不同术语，统一遵守 [查询协议](agents.md)。不为生成查询另开模型回合。
-3. 候选只能作为线索。核对版本、条件、来源和实际任务效果。弱匹配可换一种说法补查一次，仍然缺少证据时说明“在本次获准范围内未找到足够依据”。索引不全、权限不足、冲突时分别说明原因。
-4. 仅在参与试用且任务结束时提交一次反馈。只读浏览或未跟踪到结果用 unverified。禁止把打开文档、读到候选或 Agent 的好评自动算成任务成功。
+1. Search only within the authorized scope. Write a short question in `q` that preserves the user's symptoms and key constraints. Add up to four `hints` about the subject and observations from the current task. Reserve `must` for confirmed requirements. Never read the answer before writing a test question.
+2. By default, new tasks inherit no hints from previous sessions. When continuing the same task in the same project, reuse verified terms. Check ambiguous terms in the current context and never carry them across projects. Agents may choose different terms. All must follow the [query protocol](agents.md). Use no extra model turn to generate a query.
+3. Treat candidates only as leads. Check the version, conditions, source, and actual effect on the task. For a weak match, try one rephrased query. If evidence is still missing, report “I found insufficient evidence within the authorized scope of this search.” Distinguish incomplete indexing, insufficient permissions, and conflicting evidence.
+4. Submit feedback only if participating in the trial, once at task completion. Use `unverified` for read-only browsing or an untracked outcome. Never count opening a document, reading a candidate, or a favorable agent rating as automatic task success.
 
-### 反馈卡
+### Feedback card
 
-试用时可由调用方附加[事件来源、模型、时间与环境代号](trace.md)。下一轮优先对照本地语义检索对外部 API 调用数和每项有效任务 Token 的影响。
+During the trial, the caller may attach [event provenance, model, time, and environment code](trace.md). The next comparison prioritizes the effect of local semantic retrieval on external API calls and tokens per accepted task.
 
-在当前获准的本地试用记录或本轮回复中留一行。单次任务只计一份，多个 Agent 协作由主任务去重。不要写会话号、原始问题、正文、路径或日志，不自动开 GitHub Issue。评分是 Agent 自评，不代表用户打分。
+Leave one line in the authorized local trial record or the current reply. Count one card per task. For multi-agent work, deduplicate at the parent task. Omit session IDs, original questions, document text, paths, and logs. Never open a GitHub issue automatically. The rating records the agent's self-assessment. Keep it separate from user ratings.
 
 ~~~json
 {"client":"dsh","rating":2,"outcome":"unused","issue":"noise","suggest":"filter"}
 ~~~
 
-| 字段 | 取值 |
+| Field | Values |
 | --- | --- |
-| client | codex、dsh、other |
-| rating | 1 严重误导，2 无帮助，3 有线索但需要大量核对，4 小幅补充即可用，5 直接解决 |
-| outcome | used 实际采用、partial 部分采用、unused 确认无用、unverified 未核实 |
-| issue | none、miss 漏检、noise 干扰、ranking 排序、outdated 失效、conflict 冲突、cost 成本、scope 范围 |
-| suggest | none、alias 增加别名、filter 过滤、rerank 调序、revise 修订、split 拆分、merge 合并、shorten 精简、review 复核 |
+| `client` | `codex`, `dsh`, `other` |
+| `rating` | 1 seriously misleading, 2 unhelpful, 3 a lead requiring extensive checks, 4 usable with minor additions, 5 solved the problem directly |
+| `outcome` | `used` adopted, `partial` partly adopted, `unused` confirmed unhelpful, `unverified` outcome unknown |
+| `issue` | `none`, `miss` missed result, `noise` distraction, `ranking` ordering, `outdated` obsolete content, `conflict` contradictory evidence, `cost` resource cost, `scope` scope mismatch |
+| `suggest` | `none`, `alias` add an alias, `filter` filter results, `rerank` reorder, `revise` revise, `split` split, `merge` merge, `shorten` condense, `review` verify |
 
-重要问题另写一张脱敏问题单，普通好评无需长文。问题单与机器统计分开，示例如下。
+For significant problems, write a separate de-identified issue report. Keep it apart from automated statistics. Routine positive feedback needs no detailed report. The following example uses fictional data.
 
-> **标题**　维护周期被当成消毒剂选择依据  
-> **复现**　在虚构水箱资料中，只有维护间隔和滤芯寿命，询问消毒剂种类。  
-> **实际与期望**　候选主题一致但没回答所问。应提示证据不足。  
-> **影响与建议**　容易误用。保留一个待核对提示并增加同主题无答案反例。  
-> **验收**　同一资料下“滤芯寿命”仍可检索，消毒剂问题不推荐该条。
+> **Title** A maintenance interval was used to select a disinfectant.
+>
+> **Reproduction** Ask which disinfectant to use when the water tank records cover only maintenance intervals and filter life.
+>
+> **Observed and expected behavior** The candidate matched the topic but failed to answer the question. The system should flag insufficient evidence.
+>
+> **Impact and recommendation** The result could mislead the reader. Keep one lead for review and add a same-topic case with no answer.
+>
+> **Acceptance criterion** The same record remains retrievable for “filter life” and is never recommended for the disinfectant question.
 
-维护者先处理误导和错误授权风险，再按受影响任务数、复现稳定性和核对成本安排改进。采用记录仍走现有任务证据流程。反馈卡不生成授权、不改知识、不训练策略。
+Maintainers should address misleading results and risks of incorrect authorization first. Then prioritize by the number of affected tasks, reproducibility, and verification cost. Record actual use through the existing task evidence process. Feedback cards cannot grant access, change the knowledge base, or train a policy.
 
-## 维护者怎样复测
+## Retesting by maintainers
 
-试验入口位于 [scripts/trial.py](../scripts/trial.py)。保持现行日常入口和发布包原样。以下命令在源码根目录下针对已按 [快速开始](../README.md) 新建的隔离演示库使用。每个输入文件只含经过核验的合成样例。
+The trial uses [scripts/trial.py](../scripts/trial.py). Leave the routine interface and release package unchanged. These historical commands assume the source root and a new, isolated demo store created with the [quick start](../README.md). Each input file contains only verified synthetic examples.
 
 ~~~powershell
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
@@ -47,28 +51,55 @@ Get-Content -LiteralPath examples/trial-negative.jsonl -Encoding utf8 | python -
 Get-Content -LiteralPath examples/trial-feedback.jsonl -Encoding utf8 | python -I -X utf8 -B scripts/trial.py survey
 ~~~
 
-- lookup 接受既有 q、hints、must。试验规则保留精确命中，其他候选至少匹配两个查询词且覆盖三分之二的查询词。计数沿用当前中文相邻双字与英文术语切分，覆盖率是启发式条件。hints 不计入判定。clarify 时 matches 为空，若某个有效候选命中至少两个由提示词产生的新词项，另列最多一个 lead 供人工或 Agent 核对。不能直接作为答案。no_candidate 仅说明当前范围无候选。仅剩冲突或过期候选时进入 review_required，索引落后返回 incomplete。
-- aliases 每次按当前授权和版本重新生成登记问法用例，按编号和修订排序。每页检查 32 条，每条使用首个有效 question_aliases。缺失计入 missing_alias，标题不代填。more 为 true 时用 --start 32、64 继续。分页期间保持库版本不变。登记问法属于自检，不能衡量陌生问法的效果。
-- replay 每行是一个 JSON 对象，包含 request 和 expected。正例的 expected 必须是当前可读、有效的完整 id 和 revision 对象，明确无答案用 null，缺失标签会报错。旧修订失效须重审标签并保留旧版本，不能自动替换为当前第一名。只在已核验的同一范围内判定无答案。查询丢失关键条件、题意含混或答案未知应先复核，不能直接标成负例。
-- survey 仅校验和汇总闭集反馈卡，不访问库。replay 和 survey 每批最多 64 行，每行含换行不超过 4096 字节。分批前由维护者按任务去重。各命令只读，不写查询、反馈或历史。
-- 每次归档在本节点保存原提交回执。为新条目登记真实常见问法，并由未看过答案的另一会话提出独立改写。再选一个同主题但缺少必要事实的问题。独立标注者核对范围与修订后，按授权把脱敏问题和期望放入本节点的版本化用例集。运行时给排序器的只有 request。若没有获准的本地保存位置，就只在内存里验证。禁止抓取会话或向发布目录写入真实问题。
+### Command behavior
+
+**`lookup`** accepts the existing `q`, `hints`, and `must` fields. The trial retains exact hits. Other candidates must match at least two query terms and cover at least two thirds of the query terms. The coverage heuristic uses the existing tokenizer for adjacent Chinese character pairs and English terms. Exclude `hints` from this decision.
+
+For `clarify`, `matches` is empty. If a valid candidate matches at least two new terms derived from hints, return at most one separate `lead` for a person or agent to check. Never use it directly as an answer. The `no_candidate` status applies only to the current scope. Return `review_required` if only disputed or stale candidates remain and `incomplete` if the index lags behind.
+
+**`aliases`** regenerates cases from registered questions using current permissions and versions on every call. It sorts by ID and revision and checks 32 entries per page. For each entry, use the first valid value in `question_aliases`. Count missing values under `missing_alias`. Never substitute the title. When `more` is `true`, continue with `--start 32`, then `--start 64`. Keep the store version fixed across pages. Registered questions provide a self-check only. They cannot measure performance on unfamiliar wording.
+
+**`replay`** expects one JSON object per line with `request` and `expected`. For a positive case, `expected` must contain the full `id` and `revision` of a currently readable, valid record. Use `null` for a confirmed no-answer case. A missing label raises an error. If a revision expires, retain the old version and review the label again. Never substitute the current top result automatically. Establish that no answer exists only within the same verified scope. Review questions that omit key constraints, have ambiguous wording, or lack a known answer before labeling. Never assume they are negatives.
+
+**`survey`** only validates and aggregates feedback cards with predefined values. It never accesses the store. Both `replay` and `survey` accept at most 64 lines per batch and 4096 bytes per line, including the newline. Maintainers must deduplicate by task before batching. All commands are read-only and persist no queries, feedback, or history.
+
+### Case management and scoring
+
+Keep the original submission receipt on the local node for each archived entry. The trial protocol calls for registering a common real question for each new entry and obtaining an independent paraphrase from another session with no access to the answer. Select a question on the same topic for which the record lacks a required fact. An independent annotator checks scope and revision before adding authorized, de-identified questions and expectations to the node's versioned case set. The ranker sees only `request` at runtime. Without an authorized local storage location, validate in memory only. Never scrape sessions or write real questions to the release directory.
 
 ~~~text
-归档 → 登记问法自检
-     → 独立改写 + 同主题反例 → 固定修订标签 → 同题比较两个策略
-真实任务 → 是否实际采用 + 满意度 → 问题单 → 增加回归用例
+Archive → Check registered questions
+        → Independent paraphrase and same-topic negative
+          → Pin labels to revisions → Compare two strategies on the same questions
+Real task → Actual use and satisfaction → Issue report → New regression case
 ~~~
 
-评分按 top1、top3、negative_hits 分开比较。clarify 是需补问的次数，blocked 表示拒用候选。positive_leads 和 negative_leads 分别记正确线索与干扰线索，均不算正式命中。保留题集版本、检索器版本和原统计。问题样本很少时先记录每道题的结果。
+Compare `top1`, `top3`, and `negative_hits` separately. The `clarify` count tracks requests for clarification. The `blocked` status indicates that a candidate was rejected. The `positive_leads` and `negative_leads` counts track useful and distracting leads, respectively. Neither counts as a formal hit. Retain the question set version, retriever version, and original statistics. For small samples, record each question's result first.
 
-## 后续策略与边界
+## Future strategies and limits
 
-**适配。** 通用起点是同一输入协议、权限过滤和精读检查。允许在任务内改变自然语言、技术词和已确认约束。先比较统一查询、项目词表、客户端偏好，再评估是否值得为个别会话长期保留信息。采用相同问题、语料修订、候选预算，按项目和模型分组。用独立任务核验带来的改善，并计入追加查询、输入输出 Token、命中缓存的 Token、延迟。策略试验失败时回到统一配置。不得自动写入个人画像或在提示词中携带其他任务的资料。
+### Query adaptation
 
-**结构维护。** 索引节点按范围、子项集合、别名、维护成本和错路由情况比较。名称类似但范围不同的保留为独立分类。合并或拆分前检查所有可达叶子、权限、旧路径和历史修订。索引摘要由叶子重新生成，优先使用交叉引用。叶子按事实对象、主张、条件、版本、有效时间和证据比较。完全相同的副本保留来源映射；近似只提案；不同版本或场景并存；同条件相反结论标记争议，阻止自动采用。新证据明确替代旧结论时追加修订，旧版在日常检索中退役，历史可查。文件修改时间只作线索。当前 Agent 可以判断本次任务适用性，持久修改复用现有提案、独立审核和恢复流程。
+Start with a common input protocol, permission filters, and checks when reading full text. Within a task, adapt the phrasing, technical terms, and confirmed constraints. Compare a common query, a project vocabulary, and client preferences before considering long-term retention of session-specific information. Hold questions, corpus revisions, and candidate budgets constant. Group results by project and model.
 
-**经验发现。** 从漏检频繁的已授权项目清单开始。仅盘点项目内指定文档目录的文件类型、变化和覆盖率。按本地摘要去重，只审阅新增或变更且获准的内容。分别记录未收录、已收录搜不到、范围不允许和证据不足。先核对源范围，再优化检索。不默认新增挂载、读取历史对话或收集其他用户文件。
+Verify improvements on independent tasks. Count additional queries, input and output tokens, cached tokens, and latency. If the trial fails, revert to the common configuration. Never update a personal profile automatically or include material from other tasks in prompts.
 
-**语义模型。** 用同一批盲测问题对照纯文本、文本加项目术语、可选语义召回与混合排序。保留原始问题供语义召回，词法分支仍接收技术词，必要条件和权限由程序单独检查。计算模型权重、向量和索引磁盘占用、驻留内存、增量更新耗时、CPU 时间、P95 延迟以及每项有效任务的 Token。加入模型后重新评估查询改写是否仍有增益。先做隔离比较，不自动安装模型或向外发送知识。
+### Structural maintenance
 
-参考 [LangGraph 的短期与长期记忆](https://docs.langchain.com/oss/python/langgraph/add-memory)、[层级命名空间](https://github.com/langchain-ai/langgraph/blob/main/libs/checkpoint/langgraph/store/base/__init__.py)、[Mem0 的多层记忆](https://github.com/mem0ai/mem0)、[Graphiti 的时间字段](https://github.com/getzep/graphiti/blob/main/graphiti_core/edges.py) 与 [SQLite FTS5 的短语和布尔查询](https://www.sqlite.org/fts5.html)。本试验没有增加外部依赖。
+Compare index nodes by scope, child set, aliases, maintenance cost, and routing errors. Keep similarly named categories separate when their scopes differ. Before merging or splitting, check all reachable leaves, permissions, old paths, and historical revisions. Regenerate index summaries from leaves and favor cross-references.
+
+Compare leaves by subject, claim, conditions, version, validity period, and evidence. Retain source mappings for identical copies. For near matches, submit proposals only. Keep different versions and scenarios side by side. Mark contradictory conclusions under identical conditions as disputed and block automatic adoption. When new evidence clearly supersedes an old conclusion, append a revision. Retire the old version from routine retrieval while preserving access to its history.
+
+Treat file modification times only as clues. The current agent can assess applicability to the task at hand. Persistent changes must follow the existing proposal, independent review, and recovery procedures.
+
+### Finding prior experience
+
+Start with authorized projects that have frequent misses. Inventory only file types, changes, and coverage in the designated documentation directories of those projects. Deduplicate by local digest. Review only authorized new or changed content. Distinguish missing records, indexed records that searches miss, scope restrictions, and insufficient evidence. Verify source coverage before optimizing retrieval. Never add mounts, read past conversations, or collect other users' files by default.
+
+### Semantic models
+
+Use the same blind questions to compare plain text, text with project terminology, optional semantic retrieval, and hybrid ranking. Keep the original question for semantic retrieval and pass technical terms to lexical search. Check required conditions and permissions separately in software.
+
+Measure disk space for model weights, vectors, and indexes, resident memory, incremental update time, CPU time, P95 latency, and tokens per accepted task. Reassess the benefit of query rewriting after adding a model. Start with an isolated comparison. Never install models automatically or send knowledge outside the local environment.
+
+The trial draws on [short-term and long-term memory in LangGraph](https://docs.langchain.com/oss/python/langgraph/add-memory), [hierarchical namespaces](https://github.com/langchain-ai/langgraph/blob/main/libs/checkpoint/langgraph/store/base/__init__.py), [Mem0's memory layers](https://github.com/mem0ai/mem0), [Graphiti's temporal fields](https://github.com/getzep/graphiti/blob/main/graphiti_core/edges.py), and [phrase and Boolean queries in SQLite FTS5](https://www.sqlite.org/fts5.html). It added no external dependencies.

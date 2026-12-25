@@ -1,10 +1,10 @@
-# 日用版本与检索成本基线
+# Daily release and retrieval cost baseline
 
-记录日期 2026-12-22 · [开发路线](development-roadmap.md)阶段一、二
+Recorded 2026-12-22 · Phases 1 and 2 of the [development roadmap](development-roadmap.md)
 
-## 跑一次可复核的对照
+## Reproducible comparison
 
-在仓库根目录的 PowerShell 执行。示例是合成语料，开发集与留出集各 8 题。每条命令只运行指定分组，结果为单行 JSON。
+This historical example uses a synthetic corpus with 8 questions each in the development and holdout sets. The PowerShell commands assume the repository root as the working directory. Each benchmark command runs only the specified split and returns one line of JSON.
 
 ~~~powershell
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
@@ -14,44 +14,46 @@ $sample | python -I -X utf8 -B scripts/benchmark.py holdout lexical
 $sample | python -I -X utf8 -B scripts/benchmark.py holdout experimental
 ~~~
 
-先固定版本、题集摘要、预期答案、策略和候选上限，再跑留出集。将独立问题与录入别名分开统计。最好先冻结条目，再让未读条目的 Agent 按场景出题。记录出题者与归档者是否看过对方的材料。看过留出集后的调整要用下一组问题复验。
+Freeze the version, question set digest, expected answers, strategy, and candidate limit before evaluating the holdout set. Report independent questions separately from aliases registered at ingestion. The original protocol recommends freezing entries first and having an agent that has never seen them write questions from scenarios. Record whether question writers and archivists saw each other's material. Recheck any changes made after seeing the holdout set on a fresh set of questions.
 
-### 如何准备夹具
+### Fixture format
 
-以[合成示例](../examples/benchmark.json)为准。标准输入接收 UTF-8 的 kb-benchmark/1，最多 2 MiB、1000 个文档、2000 道题。只传单独获准的脱敏测试副本，使用独立编号和不可识别的 case_id。程序不连接运行中的知识库。
+The [synthetic example](../examples/benchmark.json) defines the format. Standard input accepts UTF-8 `kb-benchmark/1` data up to 2 MiB, 1000 documents, and 2000 questions. Supply only separately authorized, de-identified test copies. Assign independent IDs and use a nonidentifying `case_id`. The program never connects to a live knowledge base.
 
-| 对象 | 字段与约定 |
-|---|---|
-| documents | id、title、body、aliases、tags、state、project、source、split、revision。state 可为 active、denied、stale、disputed。revision 为去掉 revision 后用 storage.safeio.canonical 编码的对象的 SHA-256 |
-| cases | case_id、project、source、split、kind、q、hints、must、expected。kind 可为 alias、paraphrase、technical、negation、no_answer、stale、denied。expected 是同组有效文档的 id 和 revision 对象，无适用答案时填 null |
-| 分组 | 同一项目或来源只分到 dev 或 holdout 一侧。运行时在所选组的全部文档中竞争前三名。组内保留容易混淆的相邻主题。没有答案指当前投影无法支持结论 |
-| usage | 可选。split、strategy 必须和本次运行匹配。kind 为 synthetic 或 observed。只传经授权的 tasks 和 calls 计数行 |
+| Object | Fields and constraints |
+| --- | --- |
+| `documents` | Supply `id`, `title`, `body`, `aliases`, `tags`, `state`, `project`, `source`, `split`, and `revision`. Valid states are `active`, `denied`, `stale`, and `disputed`. To compute `revision`, omit that field, encode the object with `storage.safeio.canonical`, and take its SHA-256 digest. |
+| `cases` | Supply `case_id`, `project`, `source`, `split`, `kind`, `q`, `hints`, `must`, and `expected`. Valid values for `kind` are `alias`, `paraphrase`, `technical`, `negation`, `no_answer`, `stale`, and `denied`. Set `expected` to an object containing the `id` and `revision` of a valid document in the same split. Use `null` when no answer applies. |
+| Splits | Assign each project or source exclusively to `dev` or `holdout`. All documents in the selected split compete for the top three positions. Keep easily confused neighboring topics together. A question has no answer if the current view cannot support the conclusion. |
+| `usage` | Optional. Match `split` and `strategy` to the run. Set `kind` to `synthetic` or `observed`. Include only authorized count records for `tasks` and `calls`. |
 
-结果 kb-results/1 含 fixture_sha256，按规范化 JSON 计算，排除 usage。保存运行版本、机器条件、原始夹具摘要、是否预热和重复次数。build_ns 只计建索引，latency_ms 是内存查找的 P50 和 P95，含失败尝试。单次少量问题的延迟不宜用于容量规划。
+The `kb-results/1` output includes `fixture_sha256`, computed over canonical JSON excluding `usage`. Retain the software version, machine configuration, original fixture digest, warmup status, and repetition count. The `build_ns` field measures only index construction. The `latency_ms` field reports P50 and P95 for in-memory lookups, including failed attempts. Avoid capacity estimates based on a single small run.
 
-### 怎样解释检索结果
+### Interpreting retrieval results
 
-- initial 只用原问题。supplemented 使用事先登记的提示词 hints 和必要条件 must。用相同问题分别去掉一个字段，可定位收益或漏检来自哪一项。日常联想词放 hints，只有答案必须满足的字面条件才放 must。检索失败时保留用户指定的限制。
-- top1、top3 是编号和修订同时命中的题数，分母用 evaluable_positives。单独看 paired 的新增与丢失。例子中若 4 道正题的第 1、2、3、4 题分别排在第一、第三、未命中、不可评价，前三命中为 2/3，同时报告 1 道不可评价。
-- negative_hits 是无答案题中出现有效候选的题数，分母用 evaluable_negatives。negative_with_matches 还包括受阻线索。abstentions 计所有可评题中无有效候选的次数，包含正题。错误或不可用单列 unevaluable。
-- 检索只给线索。问具体数值时要核验指标、单位、样本和条件，问是否上线要找到部署证据。只有设计说明时答复证据不足。采用、拒答是否正确需要另做任务验收。
+- `initial` uses the original question alone. `supplemented` adds preregistered `hints` and `must` terms. Omit one field at a time on the same questions to isolate gains and misses. Put related terms in `hints`. Reserve `must` for literal constraints an answer must satisfy. Preserve user constraints even when retrieval fails.
+- `top1` and `top3` count questions where both ID and revision match within the cutoff. Use `evaluable_positives` as the denominator. Inspect gains and losses separately in `paired`. Suppose four positive cases yield first place, third place, a miss, and an unevaluable result. Report a top-three hit rate of 2/3 and 1 unevaluable case.
+- `negative_hits` counts no-answer questions that return a valid candidate. Use `evaluable_negatives` as the denominator. `negative_with_matches` also includes blocked leads. `abstentions` counts all evaluable questions with no valid candidate, including positives. Report errors and unavailable results separately under `unevaluable`.
+- Retrieval provides leads only. For a numerical answer, verify the metric, unit, sample, and conditions. For a deployment claim, find evidence of deployment. If only a design document is available, report insufficient evidence. Assess the correctness of adoption and abstention separately at the task level.
 
-### 每项有效任务平均 Token
+### Mean tokens per accepted task
 
-每个任务一行 task_id、accepted、expected_calls。每次独立模型请求一行 call_id、task_id、model、input_tokens、output_tokens、cached_tokens。输入已经包含缓存命中。不要把请求计数与回合、会话或看板汇总叠加。
+Record `task_id`, `accepted`, and `expected_calls` once per task. Record `call_id`, `task_id`, `model`, `input_tokens`, `output_tokens`, and `cached_tokens` once per independent model request. Input counts already include cache hits. Never add turn, session, or dashboard totals to request counts.
 
 ~~~text
-已归属的输入和输出总量，包含失败、重试和补查
-───────────────────────────────────────
-            去重且通过验收的任务数
+All attributed input and output tokens, including failures, retries, and follow-up searches
+──────────────────────────────────────────────────────────────────────────────────────────
+                              Number of distinct accepted tasks
 ~~~
 
-例如两项通过、一项失败，三项分别消耗 10、20、6 个 Token，则均耗为 18。按模型分别将已知用量除以同一个分母，输出键为模型标签的 SHA-256。重复 ID 去重，冲突单列。显式未归属的请求单列，不纳入分子。未知任务、计数缺失、调用数不符、冲突或没有通过的任务时，完整均耗为 null。无计数输入时 usage 为 null。合成算例只验证公式。
+If two accepted tasks use 10 and 20 tokens and a failed task uses 6, the mean is 18. This synthetic example checks only the formula. Divide each model's known usage by the same denominator. Key the result by the SHA-256 digest of the model label.
 
-## 安装和回退
+Deduplicate IDs and report conflicts separately. Report explicitly unattributed requests separately and exclude them from the numerator. The overall mean is `null` for unknown tasks, missing counts, mismatched call counts, conflicts, or zero accepted tasks. Without count data, `usage` is `null`.
 
-受信维护者用 [build_daily.build](../scripts/build_daily.py) 传入经审核的 src、全新程序目录、相对模块名到 SHA-256 的固定清单。先在隔离环境建立与程序目录同级的 data/personal-kb 演示存储，核验新旧版本互读和收据。程序包绑定入口绝对位置、存储目录身份和压缩包摘要。保留 release.json 和经过独立核验的摘要。客户端与安装目录均由本机可信所有者控制。
+## Installation and rollback
 
-- personal.py 通过标准输入查询。read ID REVISION 只返回受限视图。遇到 budget_blocked 且允许分页时，从 selected-page ID REVISION 0 开始。evidence ID REVISION 1 只展开已明确允许的摘要。
-- manage.py 仅供所有者。用 diagnose 核对锁，再用 status 核对库状态。import-jsonl --change-id BATCH --candidate-revision REV 从标准输入预检，确认后同号同内容追加 --apply。详见[导入限制](owner-import.md)。
-- 新旧版本保持单一写者。回执未知时先暂停写入，用 manage.py status submit BATCH REV 对账，核对索引和新增记录。回退只切换经过兼容核验的程序入口，保留当前库和所有新增记录。共享检索与原件访问各自核验授权。
+A trusted maintainer passes the reviewed `src` tree, a new program directory, and a fixed manifest mapping relative module names to SHA-256 digests to [build_daily.build](../scripts/build_daily.py). First create a demo store at `data/personal-kb` under the same parent as the program directory in an isolated environment. Verify that each version can read the other's data and check the receipts. The package binds the absolute entry point path, the storage directory identity, and the archive digest. Retain `release.json` and the independently verified digest. A trusted local owner controls both the client and the installation directory.
+
+- `personal.py` accepts queries on standard input. `read ID REVISION` returns only the restricted view. If the result is `budget_blocked` and pagination is permitted, start with `selected-page ID REVISION 0`. The command `evidence ID REVISION 1` expands only explicitly authorized summaries.
+- Reserve `manage.py` for the owner. Check the lock with `diagnose`, then check the store with `status`. The command `import-jsonl --change-id BATCH --candidate-revision REV` validates standard input before import. After confirmation, repeat it with the same identifiers and content, appending `--apply`. See [import limits](owner-import.md).
+- Maintain a single writer across both versions. If the receipt status is unknown, pause writes and reconcile with `manage.py status submit BATCH REV`. Check the index and new records. Roll back only by switching to a program entry point verified for compatibility. Retain the current store and every new record. Verify permissions separately for shared retrieval and access to originals.

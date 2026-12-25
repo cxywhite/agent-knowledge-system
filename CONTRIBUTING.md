@@ -1,8 +1,8 @@
-# 开发与验证
+# Development and verification
 
-源代码位于 [src/agent_knowledge](src/agent_knowledge/)。通用模块按用途命名，避免使用节点名、日期和实验批次。适配器从外部绑定现场参数。项目入口为 kb.py，包入口为 agent_knowledge.cli.main。
+The source code is in [src/agent_knowledge](src/agent_knowledge/). Name shared modules by function. Avoid node names, dates, and experiment batch IDs. Adapters bind site-specific parameters through external configuration. The project entry point is `kb.py`. The package entry point is `agent_knowledge.cli.main`.
 
-1. 新增验收只使用来源可核实的真实数据及原始问题，在全新隔离库运行。保留来源摘要、采集条件与未覆盖边界；历史合成用例和示例保留，本轮不执行。
-2. 从仓库根目录执行 python -I -X utf8 -B scripts/check_real.py --data SOURCE --output NEW_DIRECTORY。SOURCE 为已核验摘要的 BoolQ 验证集；NEW_DIRECTORY 必须不存在且位于源码仓库之外。可用 scripts/fetch_real.py --output SOURCE 获取固定公开版本；仅创建新文件。
-3. 验收覆盖真实批量预览、提交、原号核验、打包精读与分页、并发读取和后续实际归档的代次变化。核对只读阶段没有文件变化。没有实际观测的故障分支单列为未实测。
-4. 发布前核对文件清单、历史及依赖，排除真实路径、凭据、数据、日志和测试产物。仅发布本仓库目录的审核结果，许可由权利人确认。
+1. Run new acceptance tests in a fresh, isolated store. Use only real data from verifiable sources and the original questions. Retain source digests, collection conditions, and a record of gaps in coverage. Preserve historical synthetic cases and examples. Do not run them in this round.
+2. From the repository root, run `python -I -X utf8 -B scripts/check_real.py --data SOURCE --output NEW_DIRECTORY`. Use the BoolQ validation set as `SOURCE` after verifying its digest. `NEW_DIRECTORY` must be outside the source repository and must not already exist. To fetch the pinned public version, use `scripts/fetch_real.py --output SOURCE`. The script creates new files only.
+3. Acceptance tests cover batch previews and commits with real data, verification by original change ID, full-text reads and pagination through the packaged reader, concurrent reads, and generation changes triggered by a subsequent real import. Verify that no files change during read-only phases. List unobserved failure paths separately and mark them as untested.
+4. Before publication, review the file manifest, history, and dependencies. Exclude actual local paths, credentials, data, logs, and test artifacts. Publish only reviewed material from this repository directory. The rights holder must confirm the license.

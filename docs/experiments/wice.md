@@ -1,51 +1,58 @@
-# WiCE · 找齐证据以后，结论成立吗
+# Graph retrieval and evidence quality
 
-[实验目录](README.md) · [汇总数据](summary.json) · [公开测试集](https://github.com/ryokamoi/wice/blob/main/data/entailment_retrieval/claim/test.jsonl)
+[Research](README.md) · [Data](summary.json) · [WiCE test set](https://github.com/ryokamoi/wice/blob/main/data/entailment_retrieval/claim/test.jsonl)
 
-**两路排序都误放了 20 条断言，其中 14 条两路都找齐了标注句。** 对 Agent 来说，找到了相关段落，还要核对每个具体说法有没有依据。
+**Both rankings got 254 of 328 decisions right. They disagreed on 16.** Adding sentence links recovered more annotated evidence on average. Some of that evidence still supported only part of the claim.
 
-2026-12-25 对本地研究记录做逐题复算。WiCE 给出一条断言、一篇配套文档和人工标签。我们在已给定的文档内选句，再判断文档是否充分支持整条断言。原始 358 条中，328 条有标注句，包含 111 条充分支持、215 条部分支持、2 条不支持。两项比较都使用这 328 条，另外 30 条缺少标注句的负例未计入。
+We reanalyzed the paired records on 2026-12-25. Each claim came with a document. Of 358 claims, 328 had annotated evidence positions, including 111 supported, 215 partially supported and 2 unsupported claims. We excluded the other 30 unsupported claims from both comparisons here. The [four-model study](decisions.md) uses all 358.
 
-## 检索
+## Sentence selection
 
-**相同篇幅下，哪种方法找回的标注句更多？** 对每条断言，先把人工标注的句子编号取并集，再计算选中其中多少。将每条断言的比例等权平均，得到平均标注句召回率。
+![Figure 4. Evidence sentence recall for three E5 reading budgets.](../assets/recall.png)
 
-![三档阅读预算下四种方法的平均标注句召回率，精确结果见下表](../assets/recall.png)
+*Figure 4. Each claim contributes equal weight. Recall measures how many distinct annotated sentences the selected text contains.*
 
-| E5 Token 上限 | 词法 | 纯向量 | 混合 | 相邻句图 | 图相对混合，百分点 |
+**Table 1.** Mean sentence recall. The last column is the change from hybrid to anchored graph ranking in percentage points, calculated before rounding.
+
+| E5 tokens | BM25 | Dense | Hybrid | Anchored graph | Change (pp) |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 96 | 51.56% | 46.69% | 52.25% | 52.55% | +0.30 |
 | 192 | 69.17% | 63.67% | 71.02% | 71.44% | +0.43 |
 | 384 | 83.07% | 77.98% | 85.03% | 86.63% | +1.61 |
 
-在 384 档，相邻句图让 69 条找回更多标注句，43 条找回更少，216 条持平。按 325 份不同文档分组后，平均变化的近似 95% 区间为 **−0.26 至 +3.47 个百分点**。区间包含零，项目保留现有默认检索方式。
+At 384 tokens, 69 claims gained recall, 43 lost recall and 216 tied. The approximate 95% interval for the mean difference, clustered by 325 distinct documents, was **−0.26 to +3.47 points**. It includes zero. The graph method remains experimental.
 
 <details>
-<summary>排序、预算和区间如何计算</summary>
+<summary>Ranking and uncertainty calculation</summary>
 
-- 词法用 BM25 按词匹配排序。纯向量用量化 E5 的断言与句向量按余弦相似度排序。混合方法对两份名单分别计算 `1 / (10 + 名次)` 再相加，名次从 1 开始。
-- 相邻句图按文档顺序把句子双向连接。按混合分数初始化，每轮保留 35% 的初始分数，其余沿相邻边传播。运行 20 轮，保留原混合首选句，再按传播结果补充。三档预算均使用保留首选句的版本。
-- 用 E5 分词器逐句计数，每句另计一个分隔符，按预算装入完整句子。此处 Token 衡量候选材料长度。结果与差值分别从未舍入数据计算。
-- 相同全文归为一组。每条断言的召回差减去全体平均差，按组求和得到各组的 S。设 G 为组数、N 为断言数，标准误为 `sqrt(G / (G - 1) × Σ S²) / N`。区间取平均差上下各 1.96 个标准误。
+BM25 scores lexical matches. Dense retrieval uses cosine similarity from quantized E5 embeddings. Hybrid retrieval adds `1 / (10 + rank)` across both lists, starting at rank one.
+
+The graph connects neighboring sentences in both directions. Each of 20 rounds injects 35% of the initial hybrid score and propagates the remaining weight along the edges. Keep the top hybrid sentence, then fill the budget in graph order. Count E5 tokens per whole sentence plus one separator. These are reading budgets.
+
+For each claim, subtract the mean paired recall change from its own change. Group identical documents and sum the centered differences within each group to obtain S. For G groups and N claims, the standard error is `sqrt(G / (G - 1) × Σ S²) / N`. The interval extends 1.96 standard errors on either side of the mean.
 
 </details>
 
-## 判断
+## When both rankings fail
 
-固定 384 E5 Token 的材料预算，按原文顺序提交选中的句子。两路都使用本地历史实验中基于 HHEM 权重的自写 CPU 推理实现，分数达到 0.8 视为放行。下表是这次项目试验的记录复算，未运行官方 HHEM 基准。正确性按**原始全文标签**计，只有充分支持才应放行。
+At 384 tokens we compared historical scores from the project's CPU implementation using HHEM weights. The scorer read the selected sentences in document order. A score of 0.80 or higher passed. The reference label was full support in the original document.
 
-![改用相邻句图后纠正了 8 条，也新增 8 条错误](../assets/decisions.png)
+**Table 2.** Paired decisions at the same threshold.
 
-| 两种方法的选择 | 充分支持 | 部分支持或不支持 | 合计 |
-| --- | ---: | ---: | ---: |
-| 都放行 | 57 | 20 | 77 |
-| 仅混合放行 | 3 | 3 | 6 |
-| 仅相邻句图放行 | 5 | 5 | 10 |
-| 都不放行 | 46 | 189 | 235 |
-| 合计 | 111 | 217 | 328 |
+| Accepted by | Full support | Partial or no support | Total |
+| :--- | ---: | ---: | ---: |
+| Both | 57 | 20 | 77 |
+| Hybrid only | 3 | 3 | 6 |
+| Graph only | 5 | 5 | 10 |
+| Neither | 46 | 189 | 235 |
+| **Total** | **111** | **217** | **328** |
 
-混合排序正确放行 60 条，误放 23 条。相邻句图正确放行 62 条，误放 25 条。两种方法各判对 254 条。只检查两种方法的分歧，会漏掉图排序 25 条误放中的 20 条。
+Graph ranking corrected eight decisions and introduced eight errors. Reviewing only disagreements would miss 20 of its 25 false accepts. In 14 of those 20 cases both methods had found every annotated sentence.
 
-**一个具体例子**　公开测试集第 145 行把小说《云游》的主题和故事年代放在同一条断言里。证据支持小说探讨现代旅行的意义，文中提到的 18 世纪人物却出自另一部作品。换一种选句后，分数从 0.751 升到 0.805，越过了放行线。更合适的答法是保留有依据的主题，单独查证年代。
+For example, line 145 of the public test set joins a claim about the theme of *Flights* to a claim about its historical span. The passage supports the travel theme. The eighteenth-century character belongs to a different work. The score rose from 0.751 to 0.805 and crossed the threshold. An agent could retain the theme while checking the chronology separately.
 
-**对 Agent 的启发**　当一句话里有多个事实时，分别找出处。即使两个排序方法给出相同结果，也要抽查共同放行的内容。
+## Cross-domain leads
+
+Sentence adjacency is one kind of relationship. [Cross-domain retrieval](../association-trial.md) follows a shared mechanism instead. An agent investigating slow parallel work might consult hardware queue measurements when the workers share one device. Separate devices weaken that link. The receiving agent still has to verify the hardware, workload and queue conditions.
+
+The historical fixture checks a conditional filter with a supplied mechanism. It does not measure discovery of new connections. A real transfer study needs independent tasks, a recorded mechanism and evidence that the lead changed a decision. Keep those outcomes separate from sentence recall.
