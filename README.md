@@ -11,6 +11,8 @@
 
 **Agent Knowledge System is a personal, local-first distributed knowledge base for people and their AI agents.** It keeps useful experience reusable across sessions, projects, devices and agent clients while preserving the source, revision and correction that make a result worth trusting.
 
+**Already used with Codex and DSH.** Additional agent clients are the next integration target.
+
 The practical promise is simple. Save a fix, a project decision or a writing preference once. A later session can find the relevant passage, inspect its evidence and read only what it needs. Reviewed material can move between your nodes as an offline package, so private stores remain private.
 
 ![Personal knowledge stays local while reviewed material can travel as an offline package. Live peer requests are a planned extension.](docs/assets/distributed.png)
@@ -21,17 +23,19 @@ The practical promise is simple. Save a fix, a project decision or a writing pre
 | :--- | :--- | :--- |
 | A useful result disappears with the chat | A searchable record with source and revision | [A five-note handoff survives a new process](docs/handoff.md) |
 | An old correction keeps circulating | Stable identity, new revision and stale-read blocking | [One verified correction](docs/demo.md) |
-| Long context is expensive to repeat | Bounded candidates, selected reads and paged evidence | [4,805 bytes restored in two pages](docs/experiments/boolq.md#retrieve-and-verify-one-passage) |
+| A source exceeds one response budget | Selected reads and revision-checked pages | [4,805 bytes restored in two pages](docs/experiments/boolq.md#read-a-long-passage) |
 | Different nodes should not expose private stores | Local stores and reviewed offline packages | [Sharing boundaries](docs/nodes.md) |
 
-The token result is a measured trade-off. In one 256-question study, targeted reading used **20.2% fewer input tokens per correct answer** and produced **203 correct answers instead of 213**. The project therefore tracks both cost and accepted-task quality. See the [full reading study](docs/experiments/memory.md#reading-policy).
+The token result is a measured trade-off. In a separate local Tiny-Jev 1.7B classification study on 256 BoolQ questions, targeted reading used **20.2% fewer input tokens per correct answer** and produced **203 correct answers instead of 213**. The project therefore tracks both cost and accepted-task quality. See the [full reading study](docs/experiments/memory.md#reading-policy).
 
-**Available today** · Local stores, English and Chinese search, a JSON protocol, revisions, evidence checks, bounded reads and reviewed offline packages.<br>
-**Planned separately** · [On-demand requests between nodes](docs/association-trial.md#proposed-architecture-for-requesting-originals-across-nodes), live synchronization and [adapters for different agent clients](docs/development-roadmap.md#distributed-personal-knowledge).
+**Available today** · Codex and DSH use through fixed local entry points, local stores, English and Chinese search, a JSON protocol, revisions, evidence checks, bounded reads and reviewed offline packages.<br>
+**Planned separately** · [On-demand requests between nodes](docs/association-trial.md#proposed-architecture-for-requesting-originals-across-nodes), live synchronization and [support for additional agent clients](docs/development-roadmap.md#distributed-personal-knowledge).
 
 ## Quickstart
 
-Python 3.12+ · Standard library · PowerShell 7 for the walkthrough · No model or account required
+Python 3.12+ · Standard library · PowerShell 7 for the walkthrough · Offline execution
+
+Obtain an authorized checkout of this repository, then open PowerShell in its root directory, where `kb.py` and `docs/handoff.jsonl` are present. The commands below use that directory as their starting point.
 
 The walkthrough uses five real troubleshooting notes from the maintenance guide. It creates an isolated store beside the checkout and runs locally with no model, account or network service.
 
@@ -70,7 +74,9 @@ The search returns one candidate. [Open that revision](docs/handoff.md#read-from
 
 ### 3. Save your first note
 
-After the walkthrough, use the owner entry point for a note from your own work. The body is a complete record, while `project_ids` and `topic_id` keep it discoverable in the right scope.
+This step still writes to the isolated walkthrough store. Replace the title, summary and body placeholders with one authorized observation from your own work. `project_ids` lists relevant projects; `topic_id` groups the record for navigation.
+
+Record the operation ID before submitting. `my-first-note` is for this first instruction only. Use a new stable ID for a different note; reconcile an uncertain result with the original ID and payload.
 
 ~~~powershell
 $note = @{
@@ -86,21 +92,31 @@ $note = @{
     verification = 'proposed'
   }
 } | ConvertTo-Json -Depth 8 -Compress
-$note | python -I -B -X utf8 kb.py --root $store submit
+$receipt = $note | python -I -B -X utf8 kb.py --root $store submit | ConvertFrom-Json
+if ($LASTEXITCODE -or -not $receipt.ok) { throw 'Reconcile the original operation' }
+$saved = $receipt.result.entries[0]
+if ($saved.state -ne 'saved' -or -not $receipt.result.searchable_generation) { throw 'Inspect the receipt and index' }
+$saved | Select-Object id, revision, state
 ~~~
 
-For a real project, replace `demo` with the project scope you intend to share or keep local. See [projects, revisions and evidence](docs/agents.md#scope-and-projects) before importing sensitive material.
+Keep the receipt with the operation ID. In a new process, query a distinctive term from your note and use `selected ID REVISION` to verify its body against the saved revision, as in [the handoff walkthrough](docs/handoff.md#read-from-a-fresh-process). If the result is unclear, [query the original operation](docs/owner-import.md#recover-an-interrupted-owner-operation).
+
+This store defaults to the private project `demo`. Changing `meta.project_ids` changes relevance labels, not the storage project or visibility. An authorized top-level `project` selects a write destination; reviewed sharing is a separate workflow. See [scope and projects](docs/agents.md#scope-and-projects) before using a long-lived store.
 
 **[Read the full replay and verification steps](docs/handoff.md)** · **[Connect an agent](docs/agents.md)**
 
-## What carries over to the next task?
+## What the next agent sees
 
-| You want to… | How it works | Check the result |
-| :--- | :--- | :--- |
-| Reuse a finding | Preview up to three candidates. Read one by ID and revision, then check its source. | [One exact passage from a collection of 60](docs/experiments/boolq.md#retrieve-and-verify-one-passage) |
-| Keep a correction | Revise the same record. An old reference returns `review_required` and withholds the stale text. | [Replay a real correction](docs/demo.md) |
-| Limit context | Each `lookup` or `selected` response fits in 4 KiB. Read longer text one page at a time. | [4,805 bytes restored in two pages](docs/experiments/boolq.md#read-a-long-passage) |
-| Control access | Keep maintenance with the owner. Give an agent a restricted reader. | [A refused write left the store intact](docs/experiments/boolq.md#results) |
+The [recorded five-note replay](docs/handoff.md#what-crossed-the-process-boundary) follows one real maintenance note through three reads:
+
+```text
+Query: writer_busy
+  → One active candidate, with its record ID and revision
+  → Read: "For writes, check status with the original operation ID."
+  → Source: owner-import-d2567fe, section and file digest
+```
+
+The agent can inspect the finding and its provenance before applying it. Each `lookup` or `selected` response fits in 4 KiB; longer bodies use revision-checked pages. [Replay the source check](docs/handoff.md#verify-the-source) or inspect the [restricted-reader write refusal](docs/experiments/boolq.md#results).
 
 ## Research with the project
 
@@ -108,4 +124,4 @@ For a real project, replace `demo` with the project scope you intend to share or
 
 The repository contains real public-data checks, measured trade-offs and design experiments. Each study states its population, unit, source and limitations. Synthetic fixtures remain separate from the real-data totals.
 
-[Roadmap](docs/development-roadmap.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Report an issue](docs/github-feedback.md)
+[Roadmap](docs/development-roadmap.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Report an issue](https://github.com/cxywhite/agent-knowledge-system/issues) · [Agent feedback workflow](docs/github-feedback.md)

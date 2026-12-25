@@ -4,6 +4,8 @@
 
 The knowledge base uses a tree for navigation and versioned records for authority. An index node helps an agent decide where to look. A leaf contains a reusable finding, procedure, preference, decision, or a logical reference to a larger source. Cross-cutting relationships connect records without copying the same body into several branches.
 
+This guide describes both the durable record organization and the session-tree design. Daily use is through the installed reader; tree-maintenance features depend on its reported capabilities. Automatic session capture is separate prototype work, described [below](#session-trees-and-durable-knowledge).
+
 ## The tree at a glance
 
 ```mermaid
@@ -11,7 +13,7 @@ flowchart TD
     R["Personal knowledge base"]
     R --> G["Shared and approved knowledge"]
     R --> P["Project knowledge"]
-    R --> S["Runtime session trees"]
+    R -. "prototype" .-> S["Runtime session trees"]
     R --> O["Source references and reports"]
 
     P --> PI["Index node<br/>project scope and direct-child summaries"]
@@ -28,7 +30,7 @@ flowchart TD
     L1 -. "related or replacement relation" .-> L2
 ```
 
-The tree gives an agent a progressively cheaper route through the collection.
+The navigation design lets an agent narrow its reading before opening full bodies. The intended traversal is:
 
 1. Read the root and topic summaries.
 2. Choose the smallest relevant subtree using the task, project and required terms.
@@ -96,17 +98,17 @@ The tree provides the first route. Relations provide additional routes when a ta
 | Method | The procedure may transfer when its conditions are checked | State the transfer conditions and verify them |
 | Idea | The structure suggests a research direction | Use it as a lead and design a new test |
 
-Cross-domain links never upgrade an idea into a fact. They help an agent discover a candidate relationship, then the evidence gate decides what can enter the answer or a durable revision.
+Cross-domain links never upgrade an idea into a fact. They help an agent discover a candidate relationship. The program checks scope, revision and disputes; the agent or authorized reviewer judges what the evidence supports.
 
 ## Session trees and durable knowledge
 
-Each active conversation gets a task-scoped runtime tree. It records corrections, important conditions, current results and unresolved steps at the moment they appear. Periodic consolidation reduces duplication. A trusted pre-compaction event creates a checkpoint before context is compressed.
+The proposed design gives each active conversation a task-scoped runtime tree for corrections, conditions, results and unresolved steps. Periodic consolidation and a trusted pre-compaction checkpoint are design goals. The retained [phase-one trial](session-trial.md) uses synthetic events and checkpoints; the current CLI accepts explicit JSON and reports `automatic_session_hook: false`. Existing Codex and DSH retrieval does not require these hooks.
 
-At task completion, the session tree is sealed. Only authorized candidates with clear provenance move toward the local knowledge base. The owner or trusted maintenance path checks privacy, duplicates, conflicts, applicability and evidence before creating a durable revision. The shared package then receives only the reviewed projection.
+In this design, task completion seals the session tree. Only authorized candidates with clear provenance move toward the local knowledge base. The owner or trusted maintenance path checks privacy, duplicates, conflicts, applicability and evidence before creating a durable revision. The shared package then receives only the reviewed projection.
 
 ```mermaid
 flowchart LR
-    C["Current conversation"] --> ST["Session tree"]
+    C["Current conversation"] -. "proposed capture" .-> ST["Session tree prototype"]
     ST -->|"task reuse and recovery"| C
     ST -->|"authorized candidate"| P["Privacy and evidence review"]
     P -->|"accepted"| LK["Local knowledge tree"]

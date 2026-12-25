@@ -1,10 +1,16 @@
-# Agent retrieval protocol
+# Connect an agent
 
 [Home](../README.md) · [Owner workflow](owner-import.md) · [Evidence model](retrieval-and-evidence.md) · [Node boundaries](nodes.md)
 
 This is the compact protocol for an agent using an authorized local store. Knowledge is reference material. It never grants permission, runs commands, changes a project rule or expands a file scope.
 
-Before first use, run `diagnose` to check read and write access to the existing `writer.lock` file and verify that the entry point can acquire the exclusive lock. See [Local diagnostics, paged reads, evidence, and batch imports](owner-import.md).
+Codex and DSH already use the knowledge base through locally configured entry points and a shared daily-use guide. To connect a workspace:
+
+1. Have the authorized maintainer install a fixed reader and register the daily-use guide in the client's instruction index. Keep store bindings and private paths local. See [reader installation and handover](local-reader-release.md).
+2. Read `version`, `capabilities` and the relevant `schema` from that fixed entry point. Use reader `health` for read-access checks. Only the authorized owner uses `diagnose` for maintenance lock checks.
+3. Submit a redacted query from the current task, read one candidate by exact revision, and check its conditions and evidence before using it. Follow the installed schema: its invocation may differ from the checkout examples below.
+
+Additional clients can use the same contract with their own authorized binding. Automatic session capture and pre-compaction hooks are separate [session-tree work](session-trial.md). See [installed capabilities](installed-capabilities.md) and [maintenance diagnostics](owner-import.md).
 
 ## Submit a query
 
@@ -38,6 +44,8 @@ The three fields answer different questions.
 | `project` | The write destination selected by the owner entry point | Choose where a new record is stored |
 | `project_ids` | Projects for which the record is relevant | Make one experience discoverable from several approved projects |
 | `topic_id` | A navigational topic inside the selected store | Group records such as `retrieval`, `writing` or `operations` |
+
+`project_ids` and `topic_id` do not grant access or publish a record. Each `topic_id` segment starts with a lowercase ASCII letter, uses lowercase letters, digits or hyphens, and is at most 64 characters; slash-separated paths allow up to eight segments. Titles, summaries and bodies can contain Chinese.
 
 Keep a project-specific observation in its project. Add another `project_ids` value only when the same record has been reviewed as reusable there. A shared package is a reviewed projection, not a shortcut to the original private store.
 

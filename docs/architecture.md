@@ -14,20 +14,22 @@ The dashed arrows show [proposed requests between nodes](association-trial.md#pr
 
 ## System architecture
 
-The system has one authority boundary per node. Agents use a local adapter, the node checks scope and visibility, retrieval produces candidates, and evidence inspection decides what the caller may use. Derived indexes and reader packages can be rebuilt from the versioned local records.
+The system has one authority boundary per node. Agents use a local adapter, the node checks scope and visibility, retrieval produces candidates, and structural checks guard record access. The calling agent then judges applicability and evidential support. Derived indexes and reader packages can be rebuilt from the versioned local records.
 
 ```mermaid
 flowchart LR
     A["Codex, DSH or another agent"] --> B["Local adapter<br/>CLI or JSON protocol"]
     B --> C["Identity, scope and permission checks"]
-    B --> S["Runtime session tree"]
-    C --> R["Retrieval<br/>lexical plus optional vector index"]
-    R --> E["Evidence gate<br/>revision, conditions and source"]
-    E --> A
+    B -. "prototype" .-> S["Runtime session tree"]
+    C --> R["Daily retrieval<br/>lexical index"]
+    X["Vector and hybrid research"] -. "separate evaluation" .-> R
+    R --> E["Structural gate<br/>visibility, revision and disputes"]
+    E --> J["Agent reviews conditions<br/>and source support"]
+    J --> A
     E --> L["Versioned local records"]
     L --> I["Derived indexes<br/>search, summaries and relations"]
     I --> R
-    S --> D["Reviewed archive candidate"]
+    S -. "proposed handoff" .-> D["Reviewed archive candidate"]
     D --> V["Owner or trusted maintenance review"]
     V --> L
     L --> P["Reviewed offline reader package"]
@@ -35,7 +37,7 @@ flowchart LR
     N -. "planned request path" .-> C
 ```
 
-The dotted edge describes a future request route. It does not turn a shared package into a private-store proxy. A source node must still check identity, permission, current revision and the exact section or file requested.
+Dotted edges mark prototype, research or planned paths. The daily reader uses the lexical index; vector and hybrid comparisons are documented in the [embedding study](experiments/embeddings.md). Session trees remain an isolated prototype with [synthetic-only checkpoint tests](session-trial.md). Current capture uses explicit JSON submissions, with no automatic session hook. Installed entry points report their own capabilities. A future peer request does not turn a shared package into a private-store proxy. A source node must still check identity, permission, current revision and the exact section or file requested.
 
 ## Inside one node
 
@@ -47,19 +49,20 @@ The local loop has two separate responsibilities. Retrieval finds a small set of
 
 ## Knowledge lifecycle
 
-Knowledge moves through a controlled loop. A runtime session keeps recent task-specific changes separate. Only valuable, authorized and reviewable candidates move into the durable tree. A durable revision can then feed the next retrieval, a correction or a reviewed shared package.
+The lifecycle below combines the current explicit archive and retrieval loop with the proposed runtime-session path. Today the caller explicitly prepares an authorized record for owner review. The session-tree design would keep recent task changes separate before proposing durable candidates. A durable revision can feed the next retrieval, a correction or a reviewed shared package.
 
 ```mermaid
 flowchart TD
-    Q["User task or experiment"] --> C["Capture eligible change"]
+    Q["User task or experiment"] --> C["Explicitly prepare eligible change"]
     C --> F["Privacy, scope and value filter"]
     F -->|"discard or keep in session only"| X["Session-local state"]
-    F -->|"candidate"| T["Runtime session tree"]
-    T --> U["Reuse during the current task"]
-    T --> M["Duplicate, near-duplicate and conflict review"]
+    F -. "session prototype" .-> T["Runtime session tree"]
+    F -->|"explicit archive candidate"| M
+    T -. "prototype reuse" .-> U["Reuse during the current task"]
+    T -. "proposed archive" .-> M["Duplicate, near-duplicate and conflict review"]
     M -->|"needs evidence"| H["Hold for verification"]
     M -->|"accepted"| L["Create or revise leaf"]
-    L --> P["Update parent index summaries"]
+    L --> P["Check affected indexes<br/>review summaries when available"]
     P --> I["Refresh searchable projections"]
     I --> N["Retrieve in a later task"]
     N --> E["Read current revision and evidence"]

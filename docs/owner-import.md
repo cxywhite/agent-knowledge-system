@@ -1,6 +1,6 @@
 # Local maintenance and restricted reads
 
-[Home](../README.md) · [Agent protocol](agents.md) · [Import verification](import-verification.md) · [Recovery](local-reader-release.md)
+[Home](../README.md) · [Agent protocol](agents.md) · [Import verification](import-verification.md) · [Recovery](#recover-an-interrupted-owner-operation)
 
 Run these commands through the trusted local owner entry point. Replace `demo-store` with the path to an initialized, isolated store. The [quickstart](../README.md#quickstart) creates `aks-handoff-01` beside the checkout. Never provide remote application agents with optional paths, owner credentials, or import commands.
 
@@ -28,12 +28,14 @@ The owner's `diagnose` command runs in maintenance mode and requires read/write 
 
 `revise` replaces the complete body and metadata for one record. It does not inherit omitted fields from the previous revision. Before submitting, use the current `id` and `revision` from `selected` or `read`, copy the fields that still apply, and prepare a local diff of the complete proposed request.
 
+For full metadata, an authorized local maintainer can use the checkout command `kb.py --root demo-store read ID --revision REVISION` and inspect `result.entries[].meta`. A fixed reader's `read` is a bounded projection, not this maintenance response. If the assigned installed entry point lacks full-record access, hand the revision to its authorized maintainer; do not switch roles or fill missing fields from guesses.
+
 Review the diff in this order.
 
 1. The body contains the new complete guidance rather than only the sentence that changed.
 2. `preconditions`, `excluded_conditions`, `tested_scope` and `verification` still describe the intended use.
 3. Evidence references still support the revised claim and have the correct visibility.
-4. `project_ids` and `topic_id` keep the record in the approved scope.
+4. `project_ids` and `topic_id` preserve relevant labels and navigation. Check the actual storage scope separately; changing labels does not authorize a scope change or sharing.
 5. The `base_revision` is the current revision you just read.
 
 The service records created, body-updated, metadata-updated or combined changes in the audit metadata. The audit is a record of what was submitted. It does not replace the owner's review of whether the new evidence is sufficient.
