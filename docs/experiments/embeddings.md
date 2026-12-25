@@ -4,9 +4,9 @@
 
 **Granite and Jina both placed the target in the first three hybrid results for 112 of 131 questions.** Jina led dense retrieval at 116. Granite had a much lower median query time in this CPU run. A smaller, quantized BGE model finished one hybrid hit behind the leaders.
 
-![Dense and hybrid top-three hits by configuration.](../assets/embedding.png)
+[![Dense and hybrid top-three hits for nine embedding configurations. Jina leads dense retrieval with 116 hits.](../assets/experiments/embedding.png)](../assets/experiments/embedding.pdf)
 
-*A circle marks dense retrieval. A square marks hybrid retrieval. The signed differences at right count targets gained or lost after fusion.*
+**Figure 1.** Top-three retrieval on 131 queries over 140 records. We removed question aliases before indexing. Each line joins the two hit counts for one configuration. The nested markers indicate a tie at 109. [Vector PDF](../assets/experiments/embedding.pdf)
 
 ## Results
 

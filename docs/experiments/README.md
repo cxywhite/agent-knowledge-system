@@ -8,47 +8,47 @@
 
 ## Studies
 
-Follow each question to the method, comparison table and limitations. The full-size charts stay on their study pages so the numbers remain readable when the index is viewed on a small screen.
+Each question links to the method and comparison tables. Select a chart to open its vector PDF.
 
 ### Retrieval and ranking
 
-![Nine retrieval configurations compared across recall and latency.](../assets/embedding.png)
+#### [Which retriever fits three slots?](embeddings.md)
 
-**Figure 1.** Dense and hybrid retrieval across nine configurations. The detailed [embedding report](embeddings.md) contains the research question, method, setup, tables and result interpretation.
+[![Dense and hybrid top-three hits for nine embedding configurations. Jina leads dense retrieval with 116 hits.](../assets/experiments/embedding.png)](../assets/experiments/embedding.pdf)
 
-**[Which retriever fits three slots?](embeddings.md)** Nine configurations searched 140 records. Granite and Jina tied at 112 hybrid hits out of 131, with different CPU latency. The report separates recall from speed and shows where hybrid ranking lost an already-found result.
+**Figure 1.** Top-three retrieval on 131 queries over 140 records. Granite and Jina both returned 112 targets after fusion. Jina returned 116 with dense retrieval alone. [Study](embeddings.md)
 
-![Evidence decision results for four probability scorers.](../assets/decisions.png)
+#### [Can we trust a score of 0.80?](decisions.md)
 
-**Figure 2.** Evidence scoring at a fixed threshold. The detailed [decision report](decisions.md) defines the claim population, setup, threshold and acceptance trade-off.
+[![Four scorers accept 22, 65, 221 and 285 claims. Partial support accounts for 169 of the last 285.](../assets/experiments/decisions.png)](../assets/experiments/decisions.pdf)
 
-**[Can we trust a score of 0.80?](decisions.md)** Four scorers accepted 22 to 285 of 358 claims. The same threshold produces very different review workloads, so a score is evidence for a decision rather than a universal truth.
+**Figure 2.** At a threshold of 0.80, four scorers accepted between 22 and 285 of 358 WiCE claims. The segments show the human labels of the accepted claims. [Study](decisions.md)
 
-![Graph-assisted evidence decisions on the WiCE assertions.](../assets/recall.png)
+#### [Does graph ranking help?](wice.md#sentence-selection)
 
-**Figure 3.** Sentence recall under graph-assisted ranking. The detailed [graph report](wice.md) records the paired design, evidence annotations and regressions.
+[![Mean sentence recall rises with the reading budget for all four rankings. At 384 tokens, hybrid reaches 85.03% and anchored graph reaches 86.63%.](../assets/experiments/recall.png)](../assets/experiments/recall.pdf)
 
-**[Does graph ranking help?](wice.md)** Sentence links changed 16 decisions on 328 claims. Eight improved and eight regressed, which is why the study keeps both the original and graph-assisted results.
+**Figure 3.** Sentence recall on 328 WiCE claims with evidence annotations. At 384 E5 tokens, graph ranking gained 1.61 percentage points over hybrid. Both rankings yielded 254 correct support decisions. [Study](wice.md#sentence-selection)
 
 ### Reading and cost
 
-![Passage selection and evidence completion results.](../assets/passages.png)
+#### [Which passage should come next?](passages.md#compare-the-same-limits)
 
-**Figure 4.** Passage selection gains, losses and reading cost. The detailed [passage report](passages.md) defines the evidence-set metric and comparison limits.
+[![Coverage gains and losses alongside the change in total body tokens for six WiCE comparisons.](../assets/experiments/passages.png)](../assets/experiments/passages.pdf)
 
-**[Which passage should come next?](passages.md)** In one 256-question comparison, targeting missing terms recovered four complete evidence sets and lost three.
+**Figure 4.** Targeted versus sequential reading on WiCE. At a 256-token limit, support ranking gained four complete evidence sets and lost three among 111 supported claims. The extra cost across all 358 claims was 657 body tokens. [Study](passages.md#compare-the-same-limits)
 
-![Accuracy and input cost for three reading policies.](../assets/reading.png)
+#### [How much should an agent read?](memory.md#reading-policy)
 
-**Figure 5.** Accuracy and input cost under three reading policies. The detailed [memory report](memory.md) gives the public data source, token accounting and accepted-task trade-off.
+[![Full passages give the highest accuracy. The highest-ranked chunk alone uses the fewest input tokens per correct answer.](../assets/experiments/reading.png)](../assets/experiments/reading.pdf)
 
-**[How much should an agent read?](memory.md)** Targeted follow-up reduced input tokens per correct answer by 20.2% on 256 questions, with ten fewer correct answers than full text.
+**Figure 5.** Reading policies on 256 BoolQ questions. A targeted follow-up used 20.2% fewer input tokens per correct answer than full passages and yielded ten fewer correct answers. [Study](memory.md#reading-policy)
 
-![Repeated-passage reuse under several capacity limits.](../assets/reuse.png)
+#### [How much text repeats?](memory.md#reuse-under-capacity-limits)
 
-**Figure 6.** Repeated-passage reuse under capacity limits. The detailed [memory report](memory.md#reuse-under-capacity-limits) separates encoded bytes from agent API cost.
+[![The smallest cache yields no references. The largest yields 331 references and saves 192,729 bytes.](../assets/experiments/reuse.png)](../assets/experiments/reuse.pdf)
 
-**[How much text repeats?](memory.md#reuse-under-capacity-limits)** In corpus order, the largest cache saved 192,729 payload bytes. The smallest saved none.
+**Figure 6.** Cold-cache replay of 3,270 BoolQ passages in source order. Each row gives the byte limit and entry limit (in parentheses). The 2 MiB cache saved 192,729 bytes through 331 references. [Study](memory.md#reuse-under-capacity-limits)
 
 ## Design notebook
 
@@ -65,3 +65,7 @@ Follow each question to the method, comparison table and limitations. The full-s
 The storage check runs from this checkout. The six illustrations above summarize historical local research using project implementations. The model studies are separate from daily CLI behavior and official upstream benchmarks. The design fixtures do not contribute to the real-data totals.
 
 Each report specifies its population and unit. Keep input tokens, serialized bytes and accepted tasks separate. When adding a study, preserve earlier measurements and include the assumptions, trade-offs and failure cases. Publish reviewed aggregates only.
+
+## Reproducing the figures
+
+[Render the six charts](render_figures.py) from [summary.json](summary.json) and [passage-budget.json](passage-budget.json) with Matplotlib 3.11.2. Run `python -I -B docs/experiments/render_figures.py ../study-figures` from the repository root with a new output directory. Each plot has a 6.8-inch vector PDF for full-width placement and a 400 dpi PNG for the web.

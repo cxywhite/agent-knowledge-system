@@ -8,9 +8,9 @@ We reanalyzed the paired records on 2026-12-25. Each claim came with a document.
 
 ## Sentence selection
 
-![Evidence sentence recall for three E5 reading budgets.](../assets/recall.png)
+[![Mean sentence recall rises with the reading budget for all four rankings. At 384 tokens, hybrid reaches 85.03% and anchored graph reaches 86.63%.](../assets/experiments/recall.png)](../assets/experiments/recall.pdf)
 
-*Each claim contributes equal weight. Recall measures how many distinct annotated sentences the selected text contains.*
+**Figure 1.** Mean evidence sentence recall across 328 WiCE claims. Each claim has equal weight. At 384 E5 tokens, the paired difference between anchored graph and hybrid was +1.61 percentage points (approximate 95% interval, −0.26 to +3.47). [Vector PDF](../assets/experiments/recall.pdf)
 
 **Table 1.** Mean sentence recall. The last column is the change from hybrid to anchored graph ranking in percentage points, calculated before rounding.
 

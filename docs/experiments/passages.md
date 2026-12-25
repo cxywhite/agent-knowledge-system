@@ -6,9 +6,9 @@
 
 ## Compare the same limits
 
-![Six comparisons show complete evidence sets gained and lost, with changes in total reading tokens.](../assets/passages.png)
+[![Coverage gains and losses alongside the change in total body tokens for six WiCE comparisons.](../assets/experiments/passages.png)](../assets/experiments/passages.pdf)
 
-*Green marks claims that gained a complete evidence set. Orange marks those that lost one. Net counts subtract losses from gains. The token column compares targeted with sequential reading.*
+**Figure 1.** Effect of targeting the second passage in WiCE. Rows give the per-claim body limit in tokens and the ranking method. (a) Claims gaining or losing complete evidence coverage among 111 supported claims. (b) Total body tokens across all 358 claims, targeted minus sequential. Negative values indicate savings. [Vector PDF](../assets/experiments/passages.pdf)
 
 **Complete evidence sets among 111 supported claims.** Body token totals cover all 358 claims. Both policies use the same limit per claim and the same first passage.
 

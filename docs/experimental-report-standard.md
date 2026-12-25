@@ -55,6 +55,8 @@ Link the exact source documents, code entry points, validation artifacts, figure
 Figures and tables are part of the result, not decoration.
 
 - Use English text, consistent fonts, stable colors and readable units across the study collection.
+- Keep the plot area for data, axes, units, a compact legend and necessary panel labels. Put the title, population, controls and main result in the caption below. Omit decorative bars and title banners.
+- Inspect the figure at its intended print width. For the current full-width charts, use 8–9 pt labels at 6.8 inches. Reflow panels for a single column. Check that shapes, patterns or direct labels distinguish series in grayscale.
 - Keep figure labels out of the bitmap. Do not draw `FIG. 01`, `FIG. 02` or similar markers inside an image. Put the caption in Markdown below the image, for example `Figure 1. ...`.
 - Give every figure a descriptive alt text, a caption, the population or input scope and a link to the detailed result section.
 - Put the comparison values in a Markdown table as well as in the chart when exact lookup matters. Align units and state whether larger or smaller values are preferred.
@@ -74,6 +76,21 @@ Recommended layout.
 ~~~
 
 The exact values in a new report must come from its retained result artifact. The example above illustrates layout only.
+
+## Match the figure to its medium
+
+Choose the intended use before drawing. Maintain both versions from the same verified data.
+
+| Design choice | Presentation slide | Academic research figure |
+| :--- | :--- | :--- |
+| Reading context | Brief viewing with a speaker | Close reading with the paper |
+| Title | A short takeaway can sit above the plot | Put the title and experimental context in the caption |
+| Content | Emphasize one result and directly label key values | Show comparison groups, units, denominators and relevant uncertainty |
+| Typography | Check legibility at projected slide size | Check legibility at the final column width |
+| Decoration | Use restrained accents when they help the hierarchy | Keep the plot free of title banners and decorative rules |
+| Verification | Inspect the full slide and its reading order | Inspect embedded fonts, grayscale distinction and clipping at print size |
+
+In the experiment-figure review on 2026-12-25, large headings, blue accent bars and subtitle rows remained after the first layout revision. The next revision moved that material into captions and exported vector PDFs. Higher pixel resolution alone had not addressed the presentation-style hierarchy. The current 6.8-inch width and 8–9 pt labels are collection settings. Adapt them to the target venue before submission.
 
 ## Claim and writing rules
 

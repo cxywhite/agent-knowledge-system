@@ -4,9 +4,9 @@
 
 **At a score of 0.80, the four models accepted between 22 and 285 of the same 358 claims.** A common numerical threshold produces different review workloads. When each model could accept exactly 65 claims, the two leading models differed by one fully supported claim.
 
-![Accepted claims split into supported, partially supported and unsupported groups.](../assets/decisions.png)
+[![Four scorers accept 22, 65, 221 and 285 claims. Partial support accounts for 169 of the last 285.](../assets/experiments/decisions.png)](../assets/experiments/decisions.pdf)
 
-*Each bar contains claims that passed the threshold. A shorter bar sends more claims for review. Green denotes full support.*
+**Figure 1.** Acceptance by reference label for 358 WiCE claims. A claim passed when its highest window score reached 0.80. Bar ends show totals. Only fully supported claims count as correct acceptances. [Vector PDF](../assets/experiments/decisions.pdf)
 
 ## Fixed threshold
 

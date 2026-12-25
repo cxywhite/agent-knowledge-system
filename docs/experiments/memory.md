@@ -4,9 +4,9 @@
 
 **Reading a targeted supplement saved 20.2% of input tokens per correct answer compared with reading the full passage. It also cost ten correct answers.** The full passage remained the most accurate option in this comparison.
 
-![Accuracy and input cost per correct answer for three reading policies.](../assets/reading.png)
+[![Full passages give the highest accuracy. The highest-ranked chunk alone uses the fewest input tokens per correct answer.](../assets/experiments/reading.png)](../assets/experiments/reading.pdf)
 
-*Each policy used the same 256 BoolQ questions. The denominator counts correct answers. The numerator includes the inputs for wrong answers.*
+**Figure 1.** Tiny-Jev 1.7B on the same 256 BoolQ questions. (a) Total input tokens, including those for wrong answers, divided by correct answers. Lower is better. (b) Percentage of questions answered correctly. Higher is better. [Vector PDF](../assets/experiments/reading.pdf)
 
 ## Reading policy
 
@@ -24,9 +24,9 @@ The project used a local Tiny-Jev 1.7B implementation. Sort the [validation set]
 
 A separate offline experiment replayed 3,270 BoolQ passages in file order. Each capacity started with an empty cache. Identical UTF-8 passages could use a two- or three-byte reference to a recent entry. The reference includes the marker and the position. Original payload size was 1,909,761 bytes.
 
-![Increasing the capacity from 2 KiB to 2 MiB changes the reference count from zero to 331.](../assets/reuse.png)
+[![The smallest cache yields no references. The largest yields 331 references and saves 192,729 bytes.](../assets/experiments/reuse.png)](../assets/experiments/reuse.pdf)
 
-*The replay preserves source order. The first row shows what happens when no passage can be reused.*
+**Figure 2.** Passage reuse across 3,270 BoolQ passages in source order. Each run began with an empty cache. Rows give the byte limit and the entry limit in parentheses. (a) References to earlier passages. (b) Original payload bytes minus encoded bytes, including reference overhead. [Vector PDF](../assets/experiments/reuse.pdf)
 
 **Table 2.** Independent replay runs. A capacity bounds both the entry count and the combined key and value bytes.
 
