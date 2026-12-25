@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-25",
+  "source_commit": "fa326bc7137e9bd36240b14d104e555325127f4a",
+  "entry": "kb.py",
+  "runtime": "Windows / Python 3.12.10 / PowerShell 7",
+  "correction": {
+    "record": "BGE Small U8",
+    "queries": 131,
+    "original": "91 / 111",
+    "original_status": "review",
+    "revision_status": "saved",
+    "same_record": true,
+    "new_revision": true,
+    "stale_status": "review_required",
+    "stale_exit": 2,
+    "stale_has_body": false,
+    "current_status": "review",
+    "current": "90 / 111",
+    "lookup_matches": 1,
+    "counts_order": [
+      "hybrid_top1",
+      "hybrid_top3"
+    ],
+    "rank_counts": {
+      "first": 90,
+      "second": 14,
+      "third": 7,
+      "outside_top3": 20
+    }
+  },
+  "paging": {
+    "dataset": "SuperGLUE BoolQ validation",
+    "idx": 3154,
+    "initial_response": "budget_blocked",
+    "mode": "selected-page",
+    "pages": 2,
+    "utf8_bytes": 4805,
+    "ordinal_match": true
+  }
+}

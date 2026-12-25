@@ -4,6 +4,8 @@
 
 **Start with a real query.** [Run the public BoolQ check](boolq.md) to import 60 passages into an isolated store, read them back and verify one selected result against its source.
 
+**Follow a correction.** [Replay the BGE Small U8 revision](../demo.md) to see how an old reference behaves after a verified change. The [observation file](demo-results.json) pairs this run with a separate long-passage check.
+
 ## Studies
 
 Follow a question to the method, comparison table and limitations. Click a chart to open the study.

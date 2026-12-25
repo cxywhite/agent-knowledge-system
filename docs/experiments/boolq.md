@@ -49,3 +49,33 @@ $source.passage -ceq $record.body
 ~~~
 
 The checked run returned **3** candidates and **True** for the case-sensitive passage comparison. This is a known-record lookup. The original question was stored as the title. See the [masked retrieval study](embeddings.md) for a harder test.
+
+## Read a long passage
+
+The sixtieth imported entry was the longest eligible passage. Its public BoolQ `idx` was 3154. A separate [CLI check](demo-results.json) of that entry returned `budget_blocked` with mode `selected-page`. Two page reads recovered **4,805 UTF-8 bytes**. The joined string matched the public passage with an ordinal comparison.
+
+Use the same PowerShell session and store as above. The receipt contains the exact ID and revision for the record. Use the returned offsets rather than estimating them from the string length.
+
+~~~powershell
+$receipt = Get-Content -Raw -LiteralPath '../boolq-check-01/import-receipt.json' | ConvertFrom-Json
+$long = $receipt.entries[59]
+$view = python -I -B -X utf8 kb.py --root $store selected $long.id $long.revision | ConvertFrom-Json
+if ($view.mode -ne 'selected-page') { throw 'Check the selected record' }
+$offset = 0
+$text = ''
+$pages = 0
+while ($null -ne $offset -and $pages -lt 6) {
+    $part = python -I -B -X utf8 kb.py --root $store selected-page $long.id $long.revision $offset | ConvertFrom-Json
+    if ($part.state -ne 'review' -or $part.offset -ne $offset) { throw 'Inspect the page' }
+    $text += $part.body
+    $offset = $part.next_offset
+    $pages += 1
+}
+if ($null -ne $offset) { throw 'Read incomplete' }
+$row = Get-Content -LiteralPath '../boolq-validation.jsonl' | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.idx -eq 3154 }
+$pages
+[Text.Encoding]::UTF8.GetByteCount($text)
+[string]::Equals($text, $row.passage, [StringComparison]::Ordinal)
+~~~
+
+Expected output for the pinned file is `2`, `4805`, then `True`. The six-page stop is a guard for this demonstration.

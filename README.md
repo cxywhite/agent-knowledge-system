@@ -1,6 +1,7 @@
 <h1 align="center"><img src="docs/assets/cover.png" width="100%" alt="Agent Knowledge System. Local, versioned knowledge for AI agents."></h1>
 
 <p align="center">
+  <a href="docs/demo.md">Demo</a> &nbsp; / &nbsp;
   <a href="#quickstart"><b>Quickstart</b></a> &nbsp; / &nbsp;
   <a href="docs/agents.md">Agent protocol</a> &nbsp; / &nbsp;
   <a href="docs/experiments/README.md"><b>Research</b></a> &nbsp; / &nbsp;
@@ -8,47 +9,54 @@
   <a href="docs/evolution.md">Project history</a>
 </p>
 
-**Agent Knowledge System** gives AI agents a local place to keep findings, sources and corrections across sessions. Each result points to a specific revision. An agent can check what changed before reusing a finding.
+**Agent Knowledge System lets AI agents reuse findings across sessions by keeping each source, revision and correction in a local knowledge base.**
 
-**Python 3.12+** · Standard library · English and Chinese search · Offline by default
+Python 3.12+ · Standard library · English and Chinese search · Offline by default
+
+## What happens when a result changes?
+
+Our retrieval report credited a model with **91** first-place hits. Recounting the original rankings gave **90**. An agent holding the old reference needs to know which number it can still cite.
+
+[![CLI replay. The owner corrects 91 to 90. The old revision returns review_required and a new lookup finds 90.](docs/assets/correction.gif)](docs/demo.md)
+
+*Replay of a real correction through separate CLI processes. The owner supplied the correction. The reader withheld the stale body.* [Read the transcript or run it locally](docs/demo.md).
+
+## What you can do
+
+| Task | How the system helps | Verified result |
+| :--- | :--- | :--- |
+| Pick up a previous investigation | Search a local store and select a record by ID and revision. | [Three candidates, one exact source match](docs/experiments/boolq.md#retrieve-and-verify-one-passage) |
+| Correct a published finding | Keep the record ID, save a new revision and check old references. | [Old body withheld, corrected value retrieved](docs/demo.md#what-the-cli-returned) |
+| Read long material on demand | Follow page offsets on the same revision when a response reaches its limit. | [4,805 bytes recovered exactly in two pages](docs/experiments/boolq.md#read-a-long-passage) |
+| Verify a batch of new records | Compare receipts and body hashes before reading individual passages. | [60 of 60 verified in three pages](docs/experiments/boolq.md#results) |
+| Give an agent a read-only role | Separate the reader from the owner's write operations. | [Write refused and store contents unchanged](docs/experiments/boolq.md#results) |
 
 ## Quickstart
 
-From the checkout root, run the CLI without opening a store or contacting a model.
+Run this from the checkout root to confirm the CLI works without opening a store.
 
 ~~~console
 python -I -X utf8 -B kb.py capabilities
 ~~~
 
-The result should include `single-owner-local` with `network` and `model_calls` set to `false`.
+Look for `single-owner-local`, `network: false` and `model_calls: false`. Then choose a first run.
 
-**[Try a real query with BoolQ](docs/experiments/boolq.md#reproduce-the-check)** · Import 60 public passages into a fresh store, retrieve three candidates and compare the selected revision with its original passage.
-
-<details>
-<summary>Already have a store? Start with the agent protocol</summary>
-
-Send a redacted question to `lookup` through standard input. Choose a current, undisputed candidate, then call `selected` with its complete ID and revision. An incomplete index calls for review before treating a miss as evidence of absence.
-
-[Query schema and status codes](docs/agents.md) · [Installed entry points](docs/installed-capabilities.md) · [Batch verification](docs/import-verification.md)
-
-</details>
+- **[Replay the correction](docs/demo.md#run-it-locally)** in a new store with two recorded values. No downloads or model required.
+- **[Try a collection](docs/experiments/boolq.md#reproduce-the-check)** with real questions and passages from BoolQ.
+- **[Connect your agent](docs/agents.md)** using a small JSON request on standard input.
 
 ## How knowledge improves
 
-![An agent checks up to three candidates. A reported gap can lead to owner review, a new revision, an index update and a fresh query.](docs/assets/architecture.png)
+![An agent checks candidates, inspects the source and flags a gap. An owner reviews the change before the index is updated and the agent searches again.](docs/assets/architecture.png)
 
-Suppose an agent finds a latency figure but the record omits the workload. It can [follow the reference](docs/reference-nodes.md) to the measurement section or flag the gap. An owner verifies the source and submits a correction. After the index updates, the agent can repeat the question and check the new revision.
+The agent can flag a missing condition or a stale result. The owner checks the source and approves the change. A new search tests whether the correction reached the reader.
 
-## Why inspect the source?
+**Why keep the evidence?** In our [WiCE study](docs/experiments/wice.md#when-both-rankings-fail), both rankings found all annotated sentences in 14 of the 20 claims they jointly accepted in error. Even a complete set of excerpts can leave part of a claim unsupported.
 
-In a [WiCE study](docs/experiments/wice.md#when-both-rankings-fail), two ranking methods led the same scorer to accept **20 claims in error**. For **14 of those 20**, both methods had already found every annotated sentence.
-
-One claim combined the theme of a novel with its historical span. The passage supported the theme. The character cited as a clue to the dates belonged to another book. An agent could cite the theme and leave the dates open.
-
-[Explore the illustrated studies](docs/experiments/README.md) · [See how the system evolved](docs/evolution.md)
+[Explore the illustrated studies](docs/experiments/README.md) · [See the project history](docs/evolution.md)
 
 ## Develop and contribute
 
-The everyday reader uses a local inverted index. Model comparisons and graph ranking are separate experiments. Keep personal stores outside the checkout. Cross-node sharing in this distribution is simulated offline.
+The everyday reader uses a local inverted index. Model and graph comparisons are research experiments. Keep personal stores outside the checkout. Cross-node sharing in this distribution is simulated offline.
 
 [Architecture](docs/architecture.md) · [Roadmap](docs/development-roadmap.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Issue workflow](docs/github-feedback.md)
