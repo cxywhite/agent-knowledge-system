@@ -1,0 +1,91 @@
+{
+  "as_of": "2026-12-25",
+  "boolq": {
+    "source": "SuperGLUE BoolQ/val.jsonl",
+    "sha256": "0c86a5045886e5795fe9052003873f7d94b88ed3028a33007c51d99e44fd66d9",
+    "commit": "87a81963719fa7a4fe4d3141ec81780457f8ae35",
+    "entry": "scripts/check_real.py",
+    "python": "3.12.10",
+    "os": "Windows",
+    "source_rows": 3270,
+    "imported": 60,
+    "verified": 60,
+    "verification_pages": 3,
+    "reader_body_pages": 2,
+    "evidence_pageable": 52,
+    "evidence_filtered": 8,
+    "verification_seconds": 2.257656699977815,
+    "reader_seconds": 115.06670910003595,
+    "read_only_write_refused": true,
+    "real_followup_detected": "generation_changed"
+  },
+  "wice": {
+    "source": "WiCE entailment_retrieval/claim/test.jsonl",
+    "sha256": "4c91b9e9590cfcd8f8a0f7288b5ff315af8ade946d7bf26f50fbd671bb86dbe8",
+    "method": "Historical project experiment, paired reanalysis",
+    "source_rows": 358,
+    "with_sentence_annotations": 328,
+    "labels": {
+      "supported": 111,
+      "partially_supported": 215,
+      "not_supported": 2
+    },
+    "document_groups": 325,
+    "macro_sentence_recall_percent": [
+      {
+        "e5_tokens": 96,
+        "bm25": 51.5616,
+        "vector": 46.6929,
+        "hybrid": 52.25,
+        "anchored_graph": 52.5539
+      },
+      {
+        "e5_tokens": 192,
+        "bm25": 69.168,
+        "vector": 63.6706,
+        "hybrid": 71.0171,
+        "anchored_graph": 71.4431
+      },
+      {
+        "e5_tokens": 384,
+        "bm25": 83.0699,
+        "vector": 77.9812,
+        "hybrid": 85.0258,
+        "anchored_graph": 86.6317
+      }
+    ],
+    "graph_vs_hybrid_384": {
+      "improved": 69,
+      "worse": 43,
+      "tied": 216,
+      "delta_pp": 1.6059,
+      "approx_ci95_pp": [
+        -0.2587,
+        3.4706
+      ]
+    },
+    "decision": {
+      "implementation": "Local experimental HHEM CPU forward",
+      "e5_tokens": 384,
+      "threshold": 0.8,
+      "positive_label": "supported",
+      "both": {
+        "positive": 57,
+        "other": 20
+      },
+      "hybrid_only": {
+        "positive": 3,
+        "other": 3
+      },
+      "anchored_graph_only": {
+        "positive": 5,
+        "other": 5
+      },
+      "neither": {
+        "positive": 46,
+        "other": 189
+      },
+      "joint_false_positives_with_complete_sentence_coverage": 14
+    }
+  }
+}
