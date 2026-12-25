@@ -12,6 +12,31 @@ For example, a researcher might keep raw logs on a compute node and distribute a
 
 The dashed arrows show [proposed requests between nodes](association-trial.md#proposed-architecture-for-requesting-originals-across-nodes). They mark a planned request path. A receiving node could request a specific section. The source would check permissions and revision before releasing an approved excerpt. Live synchronization and cross-client acceptance tests remain on the [roadmap](development-roadmap.md#distributed-personal-knowledge).
 
+## System architecture
+
+The system has one authority boundary per node. Agents use a local adapter, the node checks scope and visibility, retrieval produces candidates, and evidence inspection decides what the caller may use. Derived indexes and reader packages can be rebuilt from the versioned local records.
+
+```mermaid
+flowchart LR
+    A["Codex, DSH or another agent"] --> B["Local adapter<br/>CLI or JSON protocol"]
+    B --> C["Identity, scope and permission checks"]
+    B --> S["Runtime session tree"]
+    C --> R["Retrieval<br/>lexical plus optional vector index"]
+    R --> E["Evidence gate<br/>revision, conditions and source"]
+    E --> A
+    E --> L["Versioned local records"]
+    L --> I["Derived indexes<br/>search, summaries and relations"]
+    I --> R
+    S --> D["Reviewed archive candidate"]
+    D --> V["Owner or trusted maintenance review"]
+    V --> L
+    L --> P["Reviewed offline reader package"]
+    P --> N["Another authorized node"]
+    N -. "planned request path" .-> C
+```
+
+The dotted edge describes a future request route. It does not turn a shared package into a private-store proxy. A source node must still check identity, permission, current revision and the exact section or file requested.
+
 ## Inside one node
 
 ![The query, evidence and feedback loop inside one local node.](assets/architecture.png)
@@ -19,6 +44,37 @@ The dashed arrows show [proposed requests between nodes](association-trial.md#pr
 **Figure 2.** Local query and maintenance loop. Candidate retrieval, evidence inspection, owner review and index maintenance form one controlled path.
 
 The local loop has two separate responsibilities. Retrieval finds a small set of candidates. Evidence inspection checks the current revision, scope, conditions and source before an agent uses the result. A missing or stale result becomes a reviewed maintenance signal. The index changes only after an owner or trusted maintenance path accepts the update.
+
+## Knowledge lifecycle
+
+Knowledge moves through a controlled loop. A runtime session keeps recent task-specific changes separate. Only valuable, authorized and reviewable candidates move into the durable tree. A durable revision can then feed the next retrieval, a correction or a reviewed shared package.
+
+```mermaid
+flowchart TD
+    Q["User task or experiment"] --> C["Capture eligible change"]
+    C --> F["Privacy, scope and value filter"]
+    F -->|"discard or keep in session only"| X["Session-local state"]
+    F -->|"candidate"| T["Runtime session tree"]
+    T --> U["Reuse during the current task"]
+    T --> M["Duplicate, near-duplicate and conflict review"]
+    M -->|"needs evidence"| H["Hold for verification"]
+    M -->|"accepted"| L["Create or revise leaf"]
+    L --> P["Update parent index summaries"]
+    P --> I["Refresh searchable projections"]
+    I --> N["Retrieve in a later task"]
+    N --> E["Read current revision and evidence"]
+    E --> U
+    L --> G["Feedback and usage receipt"]
+    G --> M
+    L --> S["Optional reviewed sharing"]
+    S --> W["Offline reader package"]
+```
+
+The durable record remains the authority. Search indexes, parent summaries, graph links and reader packages are derived views with their own generation and scope checks.
+
+## Knowledge tree and storage layers
+
+The [knowledge organization guide](knowledge-organization.md) defines the tree structure, leaf types, metadata and split or merge decisions in detail.
 
 ~~~text
 Command line or trusted local adapter
