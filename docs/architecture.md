@@ -4,6 +4,8 @@
 
 ![A shared collection of reviewed material above cloud, edge and personal nodes. Each node has its own private store. Dashed arrows indicate planned requests.](assets/distributed.png)
 
+**Figure 1.** Distributed storage and sharing boundary. Each node keeps a private local store. Reviewed material moves through offline packages, while peer requests remain a planned extension.
+
 The shared knowledge base is a collection of material you approve for distribution. Today a trusted builder packages it for [offline search](nodes.md). The cloud, edge and personal devices illustrate possible locations for independent readers. Each keeps its own private records. A shared query cannot fall back to those records.
 
 For example, a researcher might keep raw logs on a compute node and distribute a short reproduction guide. The laptop can consult the guide while disconnected. Finding a reference to a log grants no access to the original.
@@ -11,6 +13,12 @@ For example, a researcher might keep raw logs on a compute node and distribute a
 The dashed arrows show [proposed requests between nodes](association-trial.md#proposed-architecture-for-requesting-originals-across-nodes). They mark a planned request path. A receiving node could request a specific section. The source would check permissions and revision before releasing an approved excerpt. Live synchronization and cross-client acceptance tests remain on the [roadmap](development-roadmap.md#distributed-personal-knowledge).
 
 ## Inside one node
+
+![The query, evidence and feedback loop inside one local node.](assets/architecture.png)
+
+**Figure 2.** Local query and maintenance loop. Candidate retrieval, evidence inspection, owner review and index maintenance form one controlled path.
+
+The local loop has two separate responsibilities. Retrieval finds a small set of candidates. Evidence inspection checks the current revision, scope, conditions and source before an agent uses the result. A missing or stale result becomes a reviewed maintenance signal. The index changes only after an owner or trusted maintenance path accepts the update.
 
 ~~~text
 Command line or trusted local adapter
@@ -20,6 +28,8 @@ Command line or trusted local adapter
 ~~~
 
 The [source tree](../src/agent_knowledge/) groups modules by responsibility.
+
+The two diagrams should be read together. `distributed.png` describes where knowledge is kept and what can cross a node boundary. `architecture.png` describes what happens after one authorized agent asks a local store a question.
 
 | Source directories | Responsibilities |
 | --- | --- |

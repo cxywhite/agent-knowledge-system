@@ -21,6 +21,7 @@
 - [System architecture](architecture.md) · [Node boundaries](nodes.md) · [Restricted reader](local-reader-release.md)
 - [Project history](evolution.md) · [Release notes](release-2026-12-24.md) · [Roadmap](development-roadmap.md)
 - [Maintainer instructions](../AGENTS.md) · [Contribution and validation](../CONTRIBUTING.md)
+- [Experimental report standard](experimental-report-standard.md) · [Technical sources](technical-sources.md)
 
 ## Research notes
 
