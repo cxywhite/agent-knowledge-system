@@ -8,34 +8,35 @@
 
 ## Studies
 
-Follow a question to the method, comparison table and limitations. Click a chart to open the study.
+Follow each question to the method, comparison table and limitations. The full-size charts stay on their study pages so the numbers remain readable when the index is viewed on a small screen.
 
-<table>
-<tr>
-<td width="44%"><a href="embeddings.md"><img src="../assets/embedding.png" width="100%" alt="Which retriever fits three slots?"></a></td>
-<td><strong><a href="embeddings.md">Which retriever fits three slots?</a></strong><br><br>Nine configurations searched 140 records. Granite and Jina tied at 112 hybrid hits out of 131, with very different CPU latency.</td>
-</tr>
-<tr>
-<td width="44%"><a href="decisions.md"><img src="../assets/decisions.png" width="100%" alt="Can we trust a score of 0.80?"></a></td>
-<td><strong><a href="decisions.md">Can we trust a score of 0.80?</a></strong><br><br>Four scorers accepted 22 to 285 of 358 claims. Compare the same threshold with a fixed review workload.</td>
-</tr>
-<tr>
-<td width="44%"><a href="wice.md"><img src="../assets/recall.png" width="100%" alt="Does graph ranking help?"></a></td>
-<td><strong><a href="wice.md">Does graph ranking help?</a></strong><br><br>Sentence links changed 16 decisions on 328 claims. Eight improved and eight regressed.</td>
-</tr>
-<tr>
-<td width="44%"><a href="passages.md"><img src="../assets/passages.png" width="100%" alt="Which passage should come next?"></a></td>
-<td><strong><a href="passages.md">Which passage should come next?</a></strong><br><br>In one 256-token comparison, targeting missing terms recovered four complete evidence sets and lost three.</td>
-</tr>
-<tr>
-<td width="44%"><a href="memory.md"><img src="../assets/reading.png" width="100%" alt="How much should an agent read?"></a></td>
-<td><strong><a href="memory.md">How much should an agent read?</a></strong><br><br>A targeted follow-up reduced input tokens per correct answer by 20.2% on 256 questions, with ten fewer correct answers than full text.</td>
-</tr>
-<tr>
-<td width="44%"><a href="memory.md#reuse-under-capacity-limits"><img src="../assets/reuse.png" width="100%" alt="How much text repeats?"></a></td>
-<td><strong><a href="memory.md#reuse-under-capacity-limits">How much text repeats?</a></strong><br><br>In corpus order, the largest cache saved 192,729 payload bytes. The smallest saved none.</td>
-</tr>
-</table>
+### Retrieval and ranking
+
+![Nine retrieval configurations compared across recall and latency.](../assets/embedding.png)
+
+**[Which retriever fits three slots?](embeddings.md)** Nine configurations searched 140 records. Granite and Jina tied at 112 hybrid hits out of 131, with different CPU latency. The report separates recall from speed and shows where hybrid ranking lost an already-found result.
+
+![Evidence decision results for four probability scorers.](../assets/decisions.png)
+
+**[Can we trust a score of 0.80?](decisions.md)** Four scorers accepted 22 to 285 of 358 claims. The same threshold produces very different review workloads, so a score is evidence for a decision rather than a universal truth.
+
+![Graph-assisted evidence decisions on the WiCE assertions.](../assets/recall.png)
+
+**[Does graph ranking help?](wice.md)** Sentence links changed 16 decisions on 328 claims. Eight improved and eight regressed, which is why the study keeps both the original and graph-assisted results.
+
+### Reading and cost
+
+![Passage selection and evidence completion results.](../assets/passages.png)
+
+**[Which passage should come next?](passages.md)** In one 256-question comparison, targeting missing terms recovered four complete evidence sets and lost three.
+
+![Accuracy and input cost for three reading policies.](../assets/reading.png)
+
+**[How much should an agent read?](memory.md)** Targeted follow-up reduced input tokens per correct answer by 20.2% on 256 questions, with ten fewer correct answers than full text.
+
+![Repeated-passage reuse under several capacity limits.](../assets/reuse.png)
+
+**[How much text repeats?](memory.md#reuse-under-capacity-limits)** In corpus order, the largest cache saved 192,729 payload bytes. The smallest saved none.
 
 ## Design notebook
 

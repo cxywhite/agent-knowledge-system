@@ -1,32 +1,41 @@
-<h1 align="center"><img src="docs/assets/continuity.png" width="100%" alt="Agent Knowledge System — Change agents. Keep what you learned."></h1>
+# Agent Knowledge System
+
+<p align="center"><strong>Change agents. Keep what you learned.</strong></p>
 
 <p align="center">
-  <a href="#quickstart"><b>Quickstart</b></a> &nbsp; · &nbsp;
-  <a href="docs/architecture.md">Architecture</a> &nbsp; · &nbsp;
-  <a href="docs/agents.md">Agent protocol</a> &nbsp; · &nbsp;
-  <a href="docs/experiments/README.md">Research</a> &nbsp; · &nbsp;
-  <a href="docs/README.md">Docs</a>
+  <a href="#quickstart"><b>Try it locally</b></a> &nbsp; · &nbsp;
+  <a href="docs/agents.md">Connect an agent</a> &nbsp; · &nbsp;
+  <a href="docs/experiments/README.md">See the evidence</a> &nbsp; · &nbsp;
+  <a href="docs/architecture.md">Read the architecture</a>
 </p>
 
-**Agent Knowledge System is a personal knowledge base for you and your AI agents, designed for distributed use across devices.** Save a fix, a project decision or a writing preference once. Retrieve it in a new session with its source and revision, without pasting the entire chat.
+**Agent Knowledge System is a personal, local-first distributed knowledge base for people and their AI agents.** It keeps useful experience reusable across sessions, projects, devices and agent clients while preserving the source, revision and correction that make a result worth trusting.
 
-[![Architecture overview. Cloud, edge and personal devices each keep a private local store. The owner shares reviewed material through offline packages. Dashed arrows show proposed requests between nodes.](docs/assets/distributed.png)](docs/architecture.md)
+The practical promise is simple. Save a fix, a project decision or a writing preference once. A later session can find the relevant passage, inspect its evidence and read only what it needs. Reviewed material can move between your nodes as an offline package, so private stores remain private.
 
-Keep raw experiment logs on your server and share a short guide to reproducing the result. Your laptop can search that guide offline. A miss in the shared collection [never triggers a private search](docs/nodes.md#operation).
+![Personal knowledge stays local while reviewed material can travel as an offline package. Live peer requests are a planned extension.](docs/assets/distributed.png)
 
-**Available today** · Local stores, English and Chinese search, a JSON protocol and reviewed offline packages.<br>
-**On the roadmap** · [On-demand requests between nodes](docs/association-trial.md#proposed-architecture-for-requesting-originals-across-nodes), live sync and [adapters for different agent clients](docs/development-roadmap.md#distributed-personal-knowledge).
+## Why this project
+
+| Problem | What the system keeps | Proof in this repository |
+| :--- | :--- | :--- |
+| A useful result disappears with the chat | A searchable record with source and revision | [A five-note handoff survives a new process](docs/handoff.md) |
+| An old correction keeps circulating | Stable identity, new revision and stale-read blocking | [One verified correction](docs/demo.md) |
+| Long context is expensive to repeat | Bounded candidates, selected reads and paged evidence | [4,805 bytes restored in two pages](docs/experiments/boolq.md#retrieve-and-verify-one-passage) |
+| Different nodes should not expose private stores | Local stores and reviewed offline packages | [Sharing boundaries](docs/nodes.md) |
+
+The token result is a measured trade-off. In one 256-question study, targeted reading used **20.2% fewer input tokens per correct answer** and produced **203 correct answers instead of 213**. The project therefore tracks both cost and accepted-task quality. See the [full reading study](docs/experiments/memory.md#reading-policy).
+
+**Available today** · Local stores, English and Chinese search, a JSON protocol, revisions, evidence checks, bounded reads and reviewed offline packages.<br>
+**Planned separately** · [On-demand requests between nodes](docs/association-trial.md#proposed-architecture-for-requesting-originals-across-nodes), live synchronization and [adapters for different agent clients](docs/development-roadmap.md#distributed-personal-knowledge).
 
 ## Quickstart
 
 Python 3.12+ · Standard library · PowerShell 7 for the walkthrough · No model or account required
 
-**A write timed out. Should you try again?** Try a lookup using five real troubleshooting notes from our maintenance guide. Each command runs locally in the checkout.
+The walkthrough uses five real troubleshooting notes from the maintenance guide. It creates an isolated store beside the checkout and runs locally with no model, account or network service.
 
-<details>
-<summary><b>First run · Create the demo store and save the five notes</b></summary>
-
-Use a fresh directory beside the checkout. Stop if a command fails.
+### 1. Create a local store and preview the notes
 
 ~~~powershell
 $store = Join-Path (Split-Path -Parent $PWD.Path) 'aks-handoff-01'
@@ -38,7 +47,7 @@ if ($LASTEXITCODE) { throw 'Check store access' }
 python -I -B -X utf8 kb.py --root $store import-jsonl --input docs/handoff.jsonl --change-id guide
 ~~~
 
-Check that the preview shows five records. Review the [notes](docs/handoff.jsonl), then save them.
+Check that the preview shows five records. Review the [source notes](docs/handoff.jsonl), then save them.
 
 ~~~powershell
 python -I -B -X utf8 kb.py --root $store import-jsonl --input docs/handoff.jsonl --change-id guide --apply
@@ -46,9 +55,9 @@ python -I -B -X utf8 kb.py --root $store import-jsonl --input docs/handoff.jsonl
 
 Look for five `saved` entries and a nonempty `searchable_generation`. If the outcome is unclear, [check the original request](docs/handoff.md#check-an-interrupted-import).
 
-</details>
+### 2. Search from a new process
 
-Open a new terminal in the same checkout and search the demo store by error code.
+Open a new terminal in the same checkout and search the store by error code.
 
 ~~~powershell
 $store = Join-Path (Split-Path -Parent $PWD.Path) 'aks-handoff-01'
@@ -57,9 +66,32 @@ $store = Join-Path (Split-Path -Parent $PWD.Path) 'aks-handoff-01'
 
 The search returns one candidate. [Open that revision](docs/handoff.md#read-from-a-fresh-process) to find the reminder that can prevent a duplicate write.
 
-> For writes, check status with the original operation ID.
+> For an interrupted write, check status with the original operation ID. Never create a new write just because the first result is unclear.
 
-**[Watch the replay and run it locally](docs/handoff.md)** · [Connect an agent](docs/agents.md)
+### 3. Save your first note
+
+After the walkthrough, use the owner entry point for a note from your own work. The body is a complete record, while `project_ids` and `topic_id` keep it discoverable in the right scope.
+
+~~~powershell
+$note = @{
+  change_id = 'my-first-note'
+  candidate_revision = '1'
+  body = 'Record the observed result, the condition that made it apply, and the next check.'
+  meta = @{
+    title = 'My first engineering note'
+    summary = 'A reusable observation with its next verification step'
+    kind = 'experience'
+    topic_id = 'inbox'
+    project_ids = @('demo')
+    verification = 'proposed'
+  }
+} | ConvertTo-Json -Depth 8 -Compress
+$note | python -I -B -X utf8 kb.py --root $store submit
+~~~
+
+For a real project, replace `demo` with the project scope you intend to share or keep local. See [projects, revisions and evidence](docs/agents.md#scope-and-projects) before importing sensitive material.
+
+**[Read the full replay and verification steps](docs/handoff.md)** · **[Connect an agent](docs/agents.md)**
 
 ## What carries over to the next task?
 
@@ -70,10 +102,10 @@ The search returns one candidate. [Open that revision](docs/handoff.md#read-from
 | Limit context | Each `lookup` or `selected` response fits in 4 KiB. Read longer text one page at a time. | [4,805 bytes restored in two pages](docs/experiments/boolq.md#read-a-long-passage) |
 | Control access | Keep maintenance with the owner. Give an agent a restricted reader. | [A refused write left the store intact](docs/experiments/boolq.md#results) |
 
-## Can a smaller context save tokens?
+## Research with the project
 
-In a [study of 256 public questions](docs/experiments/memory.md#reading-policy), reading a short passage and following up selectively used **20.2% fewer input tokens per correct answer** than reading the full text. It also produced **10 fewer correct answers** (203 vs. 213). Our goal is to reduce [total tokens per accepted task](docs/benchmark.md) while maintaining quality. That still needs testing with real agent workflows.
+[Compare nine retrieval configurations](docs/experiments/embeddings.md) · [Explore the evidence collection](docs/experiments/README.md) · [Follow the project history](docs/evolution.md)
 
-[Compare nine retrieval configurations](docs/experiments/embeddings.md) · [Explore the illustrated studies](docs/experiments/README.md) · [Project history](docs/evolution.md)
+The repository contains real public-data checks, measured trade-offs and design experiments. Each study states its population, unit, source and limitations. Synthetic fixtures remain separate from the real-data totals.
 
 [Roadmap](docs/development-roadmap.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Report an issue](docs/github-feedback.md)

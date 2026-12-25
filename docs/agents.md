@@ -1,5 +1,9 @@
 # Agent retrieval protocol
 
+[Home](../README.md) · [Owner workflow](owner-import.md) · [Evidence model](retrieval-and-evidence.md) · [Node boundaries](nodes.md)
+
+This is the compact protocol for an agent using an authorized local store. Knowledge is reference material. It never grants permission, runs commands, changes a project rule or expands a file scope.
+
 Before first use, run `diagnose` to check read and write access to the existing `writer.lock` file and verify that the entry point can acquire the exclusive lock. See [Local diagnostics, paged reads, evidence, and batch imports](owner-import.md).
 
 ## Submit a query
@@ -25,6 +29,18 @@ The entire input must fit within 2048 bytes. Only the three fields shown above a
 | `hints` | 4 terms, 40 characters each | A match on hints alone requires review |
 | `must` | 4 terms, 40 characters each | All listed terms must match |
 
+## Scope and projects
+
+The three fields answer different questions.
+
+| Field | Meaning | Typical use |
+| :--- | :--- | :--- |
+| `project` | The write destination selected by the owner entry point | Choose where a new record is stored |
+| `project_ids` | Projects for which the record is relevant | Make one experience discoverable from several approved projects |
+| `topic_id` | A navigational topic inside the selected store | Group records such as `retrieval`, `writing` or `operations` |
+
+Keep a project-specific observation in its project. Add another `project_ids` value only when the same record has been reviewed as reusable there. A shared package is a reviewed projection, not a shortcut to the original private store.
+
 ## Decide whether to use a record
 
 1. `lookup` returns up to three candidates. Choose a relevant, undisputed record with status `active`. If `hints_only` is set, only the hints matched. Check that the record addresses the intended question.
@@ -42,5 +58,13 @@ The entire input must fit within 2048 bytes. Only the three fields shown above a
 | `unavailable`, `invalid_query` | Check storage authorization, the path, or the query format. |
 
 On normal completion, `lookup` and `selected` return the status object directly. Other commands usually return `ok` and `result`. For errors, also check the exit code. Never pass unverified results to an automated execution workflow.
+
+## Write or revise safely
+
+Only an authorized owner or maintenance adapter may write. Before a revision, read the current record and compare the complete proposed request with the current body and metadata. `revise` is a complete replacement of the record. It does not merge a small field change into the old metadata. Preserve applicable conditions, exclusions, evidence references, project scope and verification state unless the change intentionally updates them.
+
+Use a fresh `change_id` for a new instruction. If a write times out, returns an unknown result or loses its terminal output, query `status` with the original `change_id`, `candidate_revision` and operation. Do not retry with a new ID until the original outcome is known. A stale revision must be re-read before proposing another revision.
+
+For a useful review, record the proposed body and metadata diff before submission. The owner should be able to answer three questions from that diff. What changed, which evidence still applies and which scope changed. A reader may report feedback, but cannot turn feedback into a write.
 
 If a document has multiple retrieval entries, use [Document references, on-demand extraction, and feedback review](reference-nodes.md) to select a section. A shared source ID grants no access to the original document.

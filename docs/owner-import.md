@@ -1,5 +1,7 @@
 # Local maintenance and restricted reads
 
+[Home](../README.md) · [Agent protocol](agents.md) · [Import verification](import-verification.md) · [Recovery](local-reader-release.md)
+
 Run these commands through the trusted local owner entry point. Replace `demo-store` with the path to an initialized, isolated store. The [quickstart](../README.md#quickstart) creates `aks-handoff-01` beside the checkout. Never provide remote application agents with optional paths, owner credentials, or import commands.
 
 ## First use and read-only environments
@@ -21,6 +23,30 @@ The owner's `diagnose` command runs in maintenance mode and requires read/write 
 | `writer_busy` | The wait for the operating system lock timed out. Check other maintenance tasks first. For writes, check status with the original operation ID. |
 | `unavailable`, `storage_unavailable`, `missing_path` | Check the specified local store and the current scope of access. |
 | `invalid_query` | Check the input JSON for duplicate fields, length violations, and formatting errors. |
+
+## Prepare a revision without losing context
+
+`revise` replaces the complete body and metadata for one record. It does not inherit omitted fields from the previous revision. Before submitting, use the current `id` and `revision` from `selected` or `read`, copy the fields that still apply, and prepare a local diff of the complete proposed request.
+
+Review the diff in this order.
+
+1. The body contains the new complete guidance rather than only the sentence that changed.
+2. `preconditions`, `excluded_conditions`, `tested_scope` and `verification` still describe the intended use.
+3. Evidence references still support the revised claim and have the correct visibility.
+4. `project_ids` and `topic_id` keep the record in the approved scope.
+5. The `base_revision` is the current revision you just read.
+
+The service records created, body-updated, metadata-updated or combined changes in the audit metadata. The audit is a record of what was submitted. It does not replace the owner's review of whether the new evidence is sufficient.
+
+## Recover an interrupted owner operation
+
+Keep a stable `change_id` with the local task record before submitting. After a timeout or lost terminal output, run the read-only status check with the original identifiers.
+
+~~~powershell
+python -I -X utf8 -B kb.py --root demo-store status --change-id my-first-note --candidate-revision 1 --operation submit
+~~~
+
+Interpret `not_acknowledged` as an outcome that still needs local investigation when the operation may have reached the store. Do not reuse the same identifiers with a changed payload, and do not start a new experiment until the original state is understood. The [first-use walkthrough](../README.md#quickstart) demonstrates this stop point.
 
 Read-only access still enforces mutual exclusion between readers and writers. Never create a substitute lock, broaden permissions, or bypass locking to read data during a commit.
 

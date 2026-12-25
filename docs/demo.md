@@ -17,7 +17,15 @@ The owner supplied the verified numbers. The knowledge base kept the record iden
 
 The slash separates two counts, first-place hits and top-three hits. Both use 131 questions. The original value appears here solely to reproduce the correction.
 
-[Watch the animated replay](assets/correction.gif) · [Inspect the corrected table](experiments/embeddings.md#results)
+[Inspect the corrected table](experiments/embeddings.md#results)
+
+<details>
+<summary>Optional animated replay</summary>
+
+The animation uses the real 131-question ranking study as its source context, then shows one record moving through two revisions. `131 queries` describes the study population. It is not the number of revisions in the replay.
+
+![A compact replay of one correction across separate CLI processes.](assets/correction.gif)
+</details>
 
 ## Run it locally
 

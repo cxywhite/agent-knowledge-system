@@ -4,8 +4,6 @@
 
 A write returns `writer_busy`. The next session needs to know whether it is safe to submit the write again. The [maintenance guide](https://github.com/cxywhite/agent-knowledge-system/blob/d2567fe99b1eba7501219f572ca0d8f4f0dec004/docs/owner-import.md#first-use-and-read-only-environments) has the answer. A reader can retrieve it with just the error code.
 
-![CLI replay of a lookup, selection and source check across processes.](assets/lookup.gif)
-
 Use Python 3.12+ and PowerShell 7 from the checkout root. No packages, model or account are required. Each command runs offline.
 
 ## Save the notes
@@ -61,6 +59,14 @@ The owner imported the five return-code rows in the guide. Each title contains t
 > The wait for the operating system lock timed out. Check other maintenance tasks first. For writes, check status with the original operation ID.
 
 The reader still decides whether this guidance applies. The example retrieves documentation. It neither triggers a lock timeout nor retries a write.
+
+<details>
+<summary>Optional animated replay</summary>
+
+The animation condenses the same lookup, selection and source-check fields shown above. It is a visual aid, not a second test and not a live integration.
+
+![CLI replay of a lookup, selection and source check across processes.](assets/lookup.gif)
+</details>
 
 ## Verify the source
 

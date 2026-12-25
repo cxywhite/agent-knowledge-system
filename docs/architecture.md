@@ -1,12 +1,14 @@
 # Architecture and data boundaries
 
+[Home](../README.md) · [Agent protocol](agents.md) · [Node boundaries](nodes.md) · [Roadmap](development-roadmap.md)
+
 ![A shared collection of reviewed material above cloud, edge and personal nodes. Each node has its own private store. Dashed arrows indicate planned requests.](assets/distributed.png)
 
 The shared knowledge base is a collection of material you approve for distribution. Today a trusted builder packages it for [offline search](nodes.md). The cloud, edge and personal devices illustrate possible locations for independent readers. Each keeps its own private records. A shared query cannot fall back to those records.
 
 For example, a researcher might keep raw logs on a compute node and distribute a short reproduction guide. The laptop can consult the guide while disconnected. Finding a reference to a log grants no access to the original.
 
-The dashed arrows show [proposed requests between nodes](association-trial.md#proposed-architecture-for-requesting-originals-across-nodes). A receiving node could request a specific section. The source would check permissions and revision before releasing an approved excerpt. Live synchronization and cross-client acceptance tests remain on the [roadmap](development-roadmap.md#distributed-personal-knowledge).
+The dashed arrows show [proposed requests between nodes](association-trial.md#proposed-architecture-for-requesting-originals-across-nodes). They mark a planned request path. A receiving node could request a specific section. The source would check permissions and revision before releasing an approved excerpt. Live synchronization and cross-client acceptance tests remain on the [roadmap](development-roadmap.md#distributed-personal-knowledge).
 
 ## Inside one node
 
