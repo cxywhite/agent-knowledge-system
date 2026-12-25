@@ -1,27 +1,52 @@
 # Research collection
 
-[Home](../../README.md) · [Documentation](../README.md) · [Aggregate data](summary.json) · [Project history](../evolution.md)
+[Home](../../README.md) · [Documentation](../README.md) · [Aggregate results](summary.json) · [Passage data](passage-budget.json)
 
-A retrieval system can locate the right report and still cite the wrong result. We measure storage integrity, retrieval, evidence quality and reading cost separately so a change in one stage can be traced to its effect on the next.
+**Start with a real query.** [Run the public BoolQ check](boolq.md) to import 60 passages into an isolated store, read them back and verify one selected result against its source.
 
-| Research question | Population | Primary measure |
+## Studies
+
+Follow a question to the method, comparison table and limitations. Click a chart to open the study.
+
+<table>
+<tr>
+<td width="44%"><a href="embeddings.md"><img src="../assets/embedding.png" width="100%" alt="Which retriever fits three slots?"></a></td>
+<td><strong><a href="embeddings.md">Which retriever fits three slots?</a></strong><br><br>Nine configurations searched 140 records. Granite and Jina tied at 112 hybrid hits out of 131, with very different CPU latency.</td>
+</tr>
+<tr>
+<td width="44%"><a href="decisions.md"><img src="../assets/decisions.png" width="100%" alt="Can we trust a score of 0.80?"></a></td>
+<td><strong><a href="decisions.md">Can we trust a score of 0.80?</a></strong><br><br>Four scorers accepted 22 to 285 of 358 claims. Compare the same threshold with a fixed review workload.</td>
+</tr>
+<tr>
+<td width="44%"><a href="wice.md"><img src="../assets/recall.png" width="100%" alt="Does graph ranking help?"></a></td>
+<td><strong><a href="wice.md">Does graph ranking help?</a></strong><br><br>Sentence links changed 16 decisions on 328 claims. Eight improved and eight regressed.</td>
+</tr>
+<tr>
+<td width="44%"><a href="passages.md"><img src="../assets/passages.png" width="100%" alt="Which passage should come next?"></a></td>
+<td><strong><a href="passages.md">Which passage should come next?</a></strong><br><br>In one 256-token comparison, targeting missing terms recovered four complete evidence sets and lost three.</td>
+</tr>
+<tr>
+<td width="44%"><a href="memory.md"><img src="../assets/reading.png" width="100%" alt="How much should an agent read?"></a></td>
+<td><strong><a href="memory.md">How much should an agent read?</a></strong><br><br>A targeted follow-up reduced input tokens per correct answer by 20.2% on 256 questions, with ten fewer correct answers than full text.</td>
+</tr>
+<tr>
+<td width="44%"><a href="memory.md#reuse-under-capacity-limits"><img src="../assets/reuse.png" width="100%" alt="How much text repeats?"></a></td>
+<td><strong><a href="memory.md#reuse-under-capacity-limits">How much text repeats?</a></strong><br><br>In corpus order, the largest cache saved 192,729 payload bytes. The smallest saved none.</td>
+</tr>
+</table>
+
+## Design notebook
+
+| Question | Where to look | Evidence available |
 | :--- | :--- | :--- |
-| [Can we recover every original passage?](boolq.md) | 60 public BoolQ records | Exact readback |
-| [Which embedding works under a three-result limit?](embeddings.md) | 140 records, 9 configurations | Target rank and CPU time |
-| [When should a model hold a claim for review?](decisions.md) | All 358 WiCE claims | False accepts and misses |
-| [Do sentence links improve evidence selection?](wice.md) | 328 annotated WiCE claims | Paired recall and decisions |
-| [Can a method transfer across domains?](wice.md#cross-domain-leads) | Historical design study | Conditions for following a lead |
-| [How much context should an agent read?](memory.md) | 256 BoolQ questions | Input tokens per correct answer |
-| [What can a session reuse?](memory.md#reuse-under-capacity-limits) | 3,270 passages in source order | Encoded bytes and exact references |
+| How does a correction reach the next task? | [Revision and feedback loop](../evolution.md) | Implemented controls and explicit review steps |
+| Can one report serve many questions? | [Reference cards](../reference-nodes.md) | Source binding and chapter design |
+| When could another field offer a useful lead? | [Cross-domain search](../association-trial.md) | Historical fixture with a supplied mechanism |
+| What survives a context reset? | [Session design](../session-memory.md) and [trial](../session-trial.md) | Synthetic recovery events |
+| How do we account for failed calls? | [Task accounting](../benchmark.md) | Metric definition and exclusions |
 
-## How to interpret the studies
+## Reading the results
 
-**Repository acceptance.** The [BoolQ check](boolq.md) runs directly from this checkout with a pinned public file. Run it against a fresh store.
+The storage check runs from this checkout. The six illustrations above summarize historical local research using project implementations. The model studies are separate from daily CLI behavior and official upstream benchmarks. The design fixtures do not contribute to the real-data totals.
 
-**Historical experiments.** The other studies summarize local research. Their model pipelines were project implementations. They describe the measured configurations and do not represent official upstream benchmark scores. Tables and figures share a [versioned JSON summary](summary.json). Local corpora, raw outputs, model files and original research environments stay outside this distribution.
-
-**Design evidence.** Earlier [session recovery](../session-trial.md) and [association](../association-trial.md) fixtures document what the rules do. Those fixtures are excluded from the real-data totals.
-
-## Reporting convention
-
-State the source, selection rule, unit, denominator and measurement boundary. Compare methods on the same input. Report failure cases and paired changes alongside averages. Keep the original observation when adding a new run. Review any proposed aggregate for sensitive content before publishing it.
+Each report specifies its population and unit. Keep input tokens, serialized bytes and accepted tasks separate. When adding a study, preserve earlier measurements and include the assumptions, trade-offs and failure cases. Publish reviewed aggregates only.

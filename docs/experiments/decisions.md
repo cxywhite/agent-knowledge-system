@@ -4,9 +4,9 @@
 
 **At a score of 0.80, the four models accepted between 22 and 285 of the same 358 claims.** A common numerical threshold produces different review workloads. When each model could accept exactly 65 claims, the two leading models differed by one fully supported claim.
 
-![Figure 3. Accepted claims split into supported, partially supported and unsupported groups.](../assets/decisions.png)
+![Accepted claims split into supported, partially supported and unsupported groups.](../assets/decisions.png)
 
-*Figure 3. Each bar contains claims that passed the threshold. A shorter bar sends more claims for review. Green denotes full support.*
+*Each bar contains claims that passed the threshold. A shorter bar sends more claims for review. Green denotes full support.*
 
 ## Fixed threshold
 

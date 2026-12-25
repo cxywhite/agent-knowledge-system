@@ -30,3 +30,22 @@ python -I -X utf8 -B scripts/check_real.py --data ../boolq-validation.jsonl --ou
 The offline check writes `acceptance.json`. Inspect `imported` and `verified` for 60 and `read_only_write_refused` for true. Retain the run and choose another directory next time. [GitHub Actions](../../.github/workflows/tests.yml) uses these entry points.
 
 The [fetcher](../../scripts/fetch_real.py) pins the SHA-256 of `BoolQ/val.jsonl`. Among the 3,270 rows, eligible passages have at most 5,000 characters and printable questions up to 240 characters. Set aside the longest eligible passage in UTF-8 bytes. Take the first 59 other eligible rows in file order, then add the reserved passage to exercise paging. Keep raw questions, local stores and run logs outside the repository.
+
+## Retrieve and verify one passage
+
+Use PowerShell 7 in the checkout root after the check above. This example takes the first unmodified question from the public file. The CLI reads only the isolated validation store.
+
+~~~powershell
+$store = (Resolve-Path -LiteralPath '../boolq-check-01/data/personal-kb').Path
+$source = Get-Content -LiteralPath '../boolq-validation.jsonl' -TotalCount 1 | ConvertFrom-Json
+$query = @{q = $source.question} | ConvertTo-Json -Compress
+$found = $query | python -I -X utf8 -B kb.py --root $store lookup | ConvertFrom-Json
+if ($found.state -ne 'review' -or !$found.matches) { throw 'Inspect the lookup response' }
+$hit = $found.matches[0]
+$record = python -I -X utf8 -B kb.py --root $store selected $hit.id $hit.revision | ConvertFrom-Json
+if ($record.state -ne 'review') { throw 'Inspect the selected revision' }
+$found.matches.Count
+$source.passage -ceq $record.body
+~~~
+
+The checked run returned **3** candidates and **True** for the case-sensitive passage comparison. This is a known-record lookup. The original question was stored as the title. See the [masked retrieval study](embeddings.md) for a harder test.

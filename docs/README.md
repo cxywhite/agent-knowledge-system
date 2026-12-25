@@ -14,7 +14,7 @@
 
 ## Build and maintain
 
-![Query, retrieve, inspect and use evidence against an authorized store](assets/architecture.png)
+![Retrieve evidence, flag a gap and revisit the question after an approved update](assets/architecture.png)
 
 - [System architecture](architecture.md) · [Node boundaries](nodes.md) · [Restricted reader](local-reader-release.md)
 - [Project history](evolution.md) · [Release notes](release-2026-12-24.md) · [Roadmap](development-roadmap.md)

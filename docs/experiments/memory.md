@@ -4,9 +4,9 @@
 
 **Reading a targeted supplement saved 20.2% of input tokens per correct answer compared with reading the full passage. It also cost ten correct answers.** The full passage remained the most accurate option in this comparison.
 
-![Figure 5. Accuracy and input cost per correct answer for three reading policies.](../assets/reading.png)
+![Accuracy and input cost per correct answer for three reading policies.](../assets/reading.png)
 
-*Figure 5. Each policy used the same 256 BoolQ questions. The denominator counts correct answers. The numerator includes the inputs for wrong answers.*
+*Each policy used the same 256 BoolQ questions. The denominator counts correct answers. The numerator includes the inputs for wrong answers.*
 
 ## Reading policy
 
@@ -23,6 +23,10 @@ The project used a local Tiny-Jev 1.7B implementation. Sort the [validation set]
 ## Reuse under capacity limits
 
 A separate offline experiment replayed 3,270 BoolQ passages in file order. Each capacity started with an empty cache. Identical UTF-8 passages could use a two- or three-byte reference to a recent entry. The reference includes the marker and the position. Original payload size was 1,909,761 bytes.
+
+![Increasing the capacity from 2 KiB to 2 MiB changes the reference count from zero to 331.](../assets/reuse.png)
+
+*The replay preserves source order. The first row shows what happens when no passage can be reused.*
 
 **Table 2.** Independent replay runs. A capacity bounds both the entry count and the combined key and value bytes.
 

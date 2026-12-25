@@ -8,49 +8,47 @@
   <a href="docs/evolution.md">Project history</a>
 </p>
 
-**Agent Knowledge System** lets an agent pick up where a previous investigation ended. Save a finding with its source and the conditions under which it held. A later session can find the relevant revision and check whether the finding still applies.
+**Agent Knowledge System** gives AI agents a local place to keep findings, sources and corrections across sessions. Each result points to a specific revision. An agent can check what changed before reusing a finding.
 
-The core runs locally on **Python 3.12+** with the standard library. It supports English and Chinese search, works offline and requires no model key.
-
-## How it works
-
-![A local agent retrieves at most three candidates and checks a selected revision before using its evidence.](docs/assets/architecture.png)
-
-A performance report may cover a dozen experiments. Create [reference cards](docs/reference-nodes.md) for the sections people actually use. When an agent needs a latency figure, it can open the relevant measurement and check the workload, hardware and units before citing it.
+**Python 3.12+** · Standard library · English and Chinese search · Offline by default
 
 ## Quickstart
 
-From the repository root, inspect the command-line interface without opening a knowledge store.
+From the checkout root, run the CLI without opening a store or contacting a model.
 
 ~~~console
 python -I -X utf8 -B kb.py capabilities
 ~~~
 
-Look for `mode: single-owner-local`, `network: false` and `model_calls: false` in the result.
+The result should include `single-owner-local` with `network` and `model_calls` set to `false`.
 
-| Start here | What you can do |
-| :--- | :--- |
-| [Run the public data check](docs/experiments/boolq.md) | Import 60 real passages into an isolated store and verify every read. |
-| [Connect an agent](docs/agents.md) | Send a compact query through standard input. Read by ID and revision. |
-| [Maintain a collection](docs/owner-import.md) | Preview a batch, commit it once and verify the receipt. |
+**[Try a real query with BoolQ](docs/experiments/boolq.md#reproduce-the-check)** · Import 60 public passages into a fresh store, retrieve three candidates and compare the selected revision with its original passage.
 
-## Research highlights
+<details>
+<summary>Already have a store? Start with the agent protocol</summary>
 
-**Does finding more evidence lead to better decisions?** On 328 WiCE claims, adding sentence links raised mean evidence recall from 85.03% to 86.63%. Eight decisions improved and eight regressed. Both methods got 254 right. [See the paired results](docs/experiments/wice.md).
+Send a redacted question to `lookup` through standard input. Choose a current, undisputed candidate, then call `selected` with its complete ID and revision. An incomplete index calls for review before treating a miss as evidence of absence.
 
-[![Reading less reduced input cost per correct answer on BoolQ, with a measurable loss in accuracy.](docs/assets/reading.png)](docs/experiments/memory.md)
+[Query schema and status codes](docs/agents.md) · [Installed entry points](docs/installed-capabilities.md) · [Batch verification](docs/import-verification.md)
 
-| Study | Observation |
-| :--- | :--- |
-| [Embedding retrieval](docs/experiments/embeddings.md) | Granite and Jina tied at 112 of 131 hybrid top-three hits. Their CPU query times differed by a factor of 21. |
-| [Evidence and abstention](docs/experiments/decisions.md) | Four scoring models accepted between 22 and 285 of the same 358 claims at a threshold of 0.80. |
-| [Graph retrieval](docs/experiments/wice.md) | Both methods recovered every annotated sentence in 14 of the 20 claims they jointly accepted in error. |
-| [Memory and token cost](docs/experiments/memory.md) | Targeted reading used 20.2% fewer input tokens per correct answer than full passages, with 10 fewer correct answers in 256. |
+</details>
 
-These studies evaluate separate experiments. The everyday CLI uses an inverted index. [Browse the research collection](docs/experiments/README.md) or [inspect the aggregate data](docs/experiments/summary.json).
+## How knowledge improves
 
-## Project boundaries
+![An agent checks up to three candidates. A reported gap can lead to owner review, a new revision, an index update and a fresh query.](docs/assets/architecture.png)
 
-Keep stores and source files outside the checkout. A reference identifies material a reader may request. The owner controls access to the original. Cross-node sharing in this repository is an offline simulation. The optional [issue tool](docs/github-feedback.md) contacts GitHub only on explicit network commands.
+Suppose an agent finds a latency figure but the record omits the workload. It can [follow the reference](docs/reference-nodes.md) to the measurement section or flag the gap. An owner verifies the source and submits a correction. After the index updates, the agent can repeat the question and check the new revision.
 
-[Contribute](CONTRIBUTING.md) · [Security](SECURITY.md) · [Architecture](docs/architecture.md) · [Roadmap](docs/development-roadmap.md)
+## Why inspect the source?
+
+In a [WiCE study](docs/experiments/wice.md#when-both-rankings-fail), two ranking methods led the same scorer to accept **20 claims in error**. For **14 of those 20**, both methods had already found every annotated sentence.
+
+One claim combined the theme of a novel with its historical span. The passage supported the theme. The character cited as a clue to the dates belonged to another book. An agent could cite the theme and leave the dates open.
+
+[Explore the illustrated studies](docs/experiments/README.md) · [See how the system evolved](docs/evolution.md)
+
+## Develop and contribute
+
+The everyday reader uses a local inverted index. Model comparisons and graph ranking are separate experiments. Keep personal stores outside the checkout. Cross-node sharing in this distribution is simulated offline.
+
+[Architecture](docs/architecture.md) · [Roadmap](docs/development-roadmap.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Issue workflow](docs/github-feedback.md)

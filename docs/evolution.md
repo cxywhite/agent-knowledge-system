@@ -2,15 +2,25 @@
 
 [Home](../README.md) · [Architecture](architecture.md) · [Roadmap](development-roadmap.md)
 
-![Figure 1. A question leads to a compact retrieval result, then a revision check and inspection of the source.](assets/architecture.png)
+![A search can lead to a reviewed correction and another query.](assets/architecture.png)
 
-*Figure 1. The everyday path reads versioned local records. A derived search index narrows the selection. Source bindings remain under the owner's control.*
+*Blue shows the agent reading a record. Green shows how an explicitly reported gap can lead to an owner-approved change. The agent initiates the next lookup.*
+
+## Two ways to recover
+
+| Situation | Agent action | Owner action |
+| :--- | :--- | :--- |
+| No candidate | Check required terms and try a clearer question once. | Investigate recurring misses in [retrieval feedback](retrieval-trial.md). |
+| Stale or disputed revision | Stop using it and request the current evidence. | Verify the source, then approve a revision or leave the dispute open. |
+| Missing context | Identify the missing condition and [request a source section](reference-nodes.md). | Submit an approved addition, verify the receipt and check the new index. |
+
+A report does not trigger a write. After an approved update, replay the original query and check the returned revision. This last step tests whether the change actually helped.
 
 ## Milestones
 
-![Figure 6. Six changes from the portable storage engine to reviewed agent feedback.](assets/history.png)
+![Six changes from the portable storage engine to reviewed agent feedback.](assets/history.png)
 
-*Figure 6. Selected engineering changes in commit order. The identifiers refer to source revisions, not package releases.*
+*Selected engineering changes in commit order. The identifiers refer to source revisions, not package releases.*
 
 | Revision | What changed | Read more |
 | :--- | :--- | :--- |

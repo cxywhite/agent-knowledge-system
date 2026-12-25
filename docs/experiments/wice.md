@@ -8,9 +8,9 @@ We reanalyzed the paired records on 2026-12-25. Each claim came with a document.
 
 ## Sentence selection
 
-![Figure 4. Evidence sentence recall for three E5 reading budgets.](../assets/recall.png)
+![Evidence sentence recall for three E5 reading budgets.](../assets/recall.png)
 
-*Figure 4. Each claim contributes equal weight. Recall measures how many distinct annotated sentences the selected text contains.*
+*Each claim contributes equal weight. Recall measures how many distinct annotated sentences the selected text contains.*
 
 **Table 1.** Mean sentence recall. The last column is the change from hybrid to anchored graph ranking in percentage points, calculated before rounding.
 

@@ -1,0 +1,74 @@
+{
+  "dataset": "WiCE claim test",
+  "date": "2026-12-24",
+  "coverage_denominator": 111,
+  "token_denominator": 358,
+  "body_tokenizer": "Tiny-Jev",
+  "comparisons": [
+    {
+      "ranking": "Rank fusion",
+      "limit": 256,
+      "sequential_covered": 65,
+      "targeted_covered": 68,
+      "gained": 8,
+      "lost": 5,
+      "sequential_tokens": 64810,
+      "targeted_tokens": 63830,
+      "oversized_first": 2
+    },
+    {
+      "ranking": "Rank fusion",
+      "limit": 512,
+      "sequential_covered": 64,
+      "targeted_covered": 70,
+      "gained": 11,
+      "lost": 5,
+      "sequential_tokens": 72500,
+      "targeted_tokens": 74225,
+      "oversized_first": 1
+    },
+    {
+      "ranking": "Support score",
+      "limit": 256,
+      "sequential_covered": 72,
+      "targeted_covered": 73,
+      "gained": 4,
+      "lost": 3,
+      "sequential_tokens": 61434,
+      "targeted_tokens": 62091,
+      "oversized_first": 2
+    },
+    {
+      "ranking": "Support score",
+      "limit": 512,
+      "sequential_covered": 73,
+      "targeted_covered": 75,
+      "gained": 6,
+      "lost": 4,
+      "sequential_tokens": 68435,
+      "targeted_tokens": 71612,
+      "oversized_first": 1
+    },
+    {
+      "ranking": "Usefulness score",
+      "limit": 256,
+      "sequential_covered": 64,
+      "targeted_covered": 67,
+      "gained": 7,
+      "lost": 4,
+      "sequential_tokens": 63382,
+      "targeted_tokens": 63321,
+      "oversized_first": 1
+    },
+    {
+      "ranking": "Usefulness score",
+      "limit": 512,
+      "sequential_covered": 69,
+      "targeted_covered": 74,
+      "gained": 10,
+      "lost": 5,
+      "sequential_tokens": 70141,
+      "targeted_tokens": 73689
+    }
+  ]
+}
