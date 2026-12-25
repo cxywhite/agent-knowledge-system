@@ -41,7 +41,7 @@ Maintainers should address misleading results and risks of incorrect authorizati
 
 ## Retesting by maintainers
 
-The trial uses [scripts/trial.py](../scripts/trial.py). Leave the routine interface and release package unchanged. These historical commands assume the source root and a new, isolated demo store created with the [quick start](../README.md). Each input file contains only verified synthetic examples.
+The trial uses [scripts/trial.py](../scripts/trial.py). Leave the routine interface and release package unchanged. These historical commands assume the source root and a separate, isolated `demo-store` with the original synthetic examples. Keep it separate from the [quickstart](../README.md#quickstart) store.
 
 ~~~powershell
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)

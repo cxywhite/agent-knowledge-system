@@ -1,6 +1,6 @@
 # Local maintenance and restricted reads
 
-Run these commands through the trusted local owner entry point. The examples use `demo-store`, an isolated demonstration store initialized in the [quick start](../README.md). Never provide remote application agents with optional paths, owner credentials, or import commands.
+Run these commands through the trusted local owner entry point. Replace `demo-store` with the path to an initialized, isolated store. The [quickstart](../README.md#quickstart) creates `aks-handoff-01` beside the checkout. Never provide remote application agents with optional paths, owner credentials, or import commands.
 
 ## First use and read-only environments
 

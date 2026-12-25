@@ -6,6 +6,7 @@
 
 | Task | Guide | Follow-up |
 | :--- | :--- | :--- |
+| Retrieve a fix in a new session | [Try the demo](../README.md#quickstart) | [Check the original guidance](handoff.md) |
 | Follow one correction across processes | [CLI replay](demo.md) | [Verify the source counts](experiments/embeddings.md) |
 | Check an installation | [Commands and roles](installed-capabilities.md) | [Run the public data check](experiments/boolq.md) |
 | Connect an agent | [Query and read protocol](agents.md) | [Evidence and retrieval](retrieval-and-evidence.md) |

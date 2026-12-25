@@ -6,6 +6,17 @@ Agents in different workspaces should be able to find relevant prior work reliab
 
 P0, P1, and P2 indicate development order. Access controls, privacy, preservation of originals, and recoverability apply throughout. This plan grants no permission to deploy, send material externally, or access raw sessions.
 
+## Distributed personal knowledge
+
+The owner decides which lessons can travel between projects, devices and agent clients. Today a [local query](agents.md) reads a specific revision and a [standalone reader](nodes.md) searches reviewed offline material. The [CLI replay](handoff.md) covers separate processes on one machine. The next checks need independent clients and devices.
+
+| Goal | What would demonstrate it |
+| :--- | :--- |
+| Reuse a preference across projects | Apply a general writing preference in one project and respect a local exception in another. Check both outputs with the owner. |
+| Switch agent clients | Publish adapters for two named, versioned clients. Have one submit an approved finding and the other retrieve it. Revise it and check how both handle the old reference. |
+| Share across devices | Deliver one reviewed note to a second offline reader. Verify that an excluded private note remains unavailable. Before enabling live synchronization, test updates, withdrawals and interrupted transfers. |
+| Reduce repetition | Compare the same tasks with and without prior knowledge. Count repeated explanations and total tokens per accepted task, including retries. Report quality and success rates alongside cost. |
+
 ## P0. Stabilize entry points and evaluation
 
 | Phase | Existing capabilities | Development and acceptance criteria |

@@ -1,62 +1,79 @@
-<h1 align="center"><img src="docs/assets/cover.png" width="100%" alt="Agent Knowledge System. Local, versioned knowledge for AI agents."></h1>
+<h1 align="center"><img src="docs/assets/continuity.png" width="100%" alt="Agent Knowledge System — Change agents. Keep what you learned."></h1>
 
 <p align="center">
-  <a href="docs/demo.md">Demo</a> &nbsp; / &nbsp;
-  <a href="#quickstart"><b>Quickstart</b></a> &nbsp; / &nbsp;
-  <a href="docs/agents.md">Agent protocol</a> &nbsp; / &nbsp;
-  <a href="docs/experiments/README.md"><b>Research</b></a> &nbsp; / &nbsp;
-  <a href="docs/README.md">Documentation</a> &nbsp; / &nbsp;
-  <a href="docs/evolution.md">Project history</a>
+  <a href="#quickstart"><b>Quickstart</b></a> &nbsp; · &nbsp;
+  <a href="docs/architecture.md">Architecture</a> &nbsp; · &nbsp;
+  <a href="docs/agents.md">Agent protocol</a> &nbsp; · &nbsp;
+  <a href="docs/experiments/README.md">Research</a> &nbsp; · &nbsp;
+  <a href="docs/README.md">Docs</a>
 </p>
 
-**Agent Knowledge System lets AI agents reuse findings across sessions by keeping each source, revision and correction in a local knowledge base.**
+**Agent Knowledge System is a personal knowledge base for you and your AI agents, designed for distributed use across devices.** Save a fix, a project decision or a writing preference once. Retrieve it in a new session with its source and revision, without pasting the entire chat.
 
-Python 3.12+ · Standard library · English and Chinese search · Offline by default
+[![Architecture overview. Cloud, edge and personal devices each keep a private local store. The owner shares reviewed material through offline packages. Dashed arrows show proposed requests between nodes.](docs/assets/distributed.png)](docs/architecture.md)
 
-## What happens when a result changes?
+Keep raw experiment logs on your server and share a short guide to reproducing the result. Your laptop can search that guide offline. A miss in the shared collection [never triggers a private search](docs/nodes.md#operation).
 
-Our retrieval report credited a model with **91** first-place hits. Recounting the original rankings gave **90**. An agent holding the old reference needs to know which number it can still cite.
-
-[![CLI replay. The owner corrects 91 to 90. The old revision returns review_required and a new lookup finds 90.](docs/assets/correction.gif)](docs/demo.md)
-
-*Replay of a real correction through separate CLI processes. The owner supplied the correction. The reader withheld the stale body.* [Read the transcript or run it locally](docs/demo.md).
-
-## What you can do
-
-| Task | How the system helps | Verified result |
-| :--- | :--- | :--- |
-| Pick up a previous investigation | Search a local store and select a record by ID and revision. | [Three candidates, one exact source match](docs/experiments/boolq.md#retrieve-and-verify-one-passage) |
-| Correct a published finding | Keep the record ID, save a new revision and check old references. | [Old body withheld, corrected value retrieved](docs/demo.md#what-the-cli-returned) |
-| Read long material on demand | Follow page offsets on the same revision when a response reaches its limit. | [4,805 bytes recovered exactly in two pages](docs/experiments/boolq.md#read-a-long-passage) |
-| Verify a batch of new records | Compare receipts and body hashes before reading individual passages. | [60 of 60 verified in three pages](docs/experiments/boolq.md#results) |
-| Give an agent a read-only role | Separate the reader from the owner's write operations. | [Write refused and store contents unchanged](docs/experiments/boolq.md#results) |
+**Available today** · Local stores, English and Chinese search, a JSON protocol and reviewed offline packages.<br>
+**On the roadmap** · [On-demand requests between nodes](docs/association-trial.md#proposed-architecture-for-requesting-originals-across-nodes), live sync and [adapters for different agent clients](docs/development-roadmap.md#distributed-personal-knowledge).
 
 ## Quickstart
 
-Run this from the checkout root to confirm the CLI works without opening a store.
+Python 3.12+ · Standard library · PowerShell 7 for the walkthrough · No model or account required
 
-~~~console
-python -I -X utf8 -B kb.py capabilities
+**A write timed out. Should you try again?** Try a lookup using five real troubleshooting notes from our maintenance guide. Each command runs locally in the checkout.
+
+<details>
+<summary><b>First run · Create the demo store and save the five notes</b></summary>
+
+Use a fresh directory beside the checkout. Stop if a command fails.
+
+~~~powershell
+$store = Join-Path (Split-Path -Parent $PWD.Path) 'aks-handoff-01'
+if (Test-Path -LiteralPath $store) { throw 'Choose a fresh directory' }
+python -I -B -X utf8 kb.py --root $store init
+if ($LASTEXITCODE) { throw 'Check initialization' }
+python -I -B -X utf8 kb.py --root $store diagnose
+if ($LASTEXITCODE) { throw 'Check store access' }
+python -I -B -X utf8 kb.py --root $store import-jsonl --input docs/handoff.jsonl --change-id guide
 ~~~
 
-Look for `single-owner-local`, `network: false` and `model_calls: false`. Then choose a first run.
+Check that the preview shows five records. Review the [notes](docs/handoff.jsonl), then save them.
 
-- **[Replay the correction](docs/demo.md#run-it-locally)** in a new store with two recorded values. No downloads or model required.
-- **[Try a collection](docs/experiments/boolq.md#reproduce-the-check)** with real questions and passages from BoolQ.
-- **[Connect your agent](docs/agents.md)** using a small JSON request on standard input.
+~~~powershell
+python -I -B -X utf8 kb.py --root $store import-jsonl --input docs/handoff.jsonl --change-id guide --apply
+~~~
 
-## How knowledge improves
+Look for five `saved` entries and a nonempty `searchable_generation`. If the outcome is unclear, [check the original request](docs/handoff.md#check-an-interrupted-import).
 
-![An agent checks candidates, inspects the source and flags a gap. An owner reviews the change before the index is updated and the agent searches again.](docs/assets/architecture.png)
+</details>
 
-The agent can flag a missing condition or a stale result. The owner checks the source and approves the change. A new search tests whether the correction reached the reader.
+Open a new terminal in the same checkout and search the demo store by error code.
 
-**Why keep the evidence?** In our [WiCE study](docs/experiments/wice.md#when-both-rankings-fail), both rankings found all annotated sentences in 14 of the 20 claims they jointly accepted in error. Even a complete set of excerpts can leave part of a claim unsupported.
+~~~powershell
+$store = Join-Path (Split-Path -Parent $PWD.Path) 'aks-handoff-01'
+'{"q":"writer_busy"}' | python -I -B -X utf8 kb.py --root $store lookup
+~~~
 
-[Explore the illustrated studies](docs/experiments/README.md) · [See the project history](docs/evolution.md)
+The search returns one candidate. [Open that revision](docs/handoff.md#read-from-a-fresh-process) to find the reminder that can prevent a duplicate write.
 
-## Develop and contribute
+> For writes, check status with the original operation ID.
 
-The everyday reader uses a local inverted index. Model and graph comparisons are research experiments. Keep personal stores outside the checkout. Cross-node sharing in this distribution is simulated offline.
+**[Watch the replay and run it locally](docs/handoff.md)** · [Connect an agent](docs/agents.md)
 
-[Architecture](docs/architecture.md) · [Roadmap](docs/development-roadmap.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Issue workflow](docs/github-feedback.md)
+## What carries over to the next task?
+
+| You want to… | How it works | Check the result |
+| :--- | :--- | :--- |
+| Reuse a finding | Preview up to three candidates. Read one by ID and revision, then check its source. | [One exact passage from a collection of 60](docs/experiments/boolq.md#retrieve-and-verify-one-passage) |
+| Keep a correction | Revise the same record. An old reference returns `review_required` and withholds the stale text. | [Replay a real correction](docs/demo.md) |
+| Limit context | Each `lookup` or `selected` response fits in 4 KiB. Read longer text one page at a time. | [4,805 bytes restored in two pages](docs/experiments/boolq.md#read-a-long-passage) |
+| Control access | Keep maintenance with the owner. Give an agent a restricted reader. | [A refused write left the store intact](docs/experiments/boolq.md#results) |
+
+## Can a smaller context save tokens?
+
+In a [study of 256 public questions](docs/experiments/memory.md#reading-policy), reading a short passage and following up selectively used **20.2% fewer input tokens per correct answer** than reading the full text. It also produced **10 fewer correct answers** (203 vs. 213). Our goal is to reduce [total tokens per accepted task](docs/benchmark.md) while maintaining quality. That still needs testing with real agent workflows.
+
+[Compare nine retrieval configurations](docs/experiments/embeddings.md) · [Explore the illustrated studies](docs/experiments/README.md) · [Project history](docs/evolution.md)
+
+[Roadmap](docs/development-roadmap.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Report an issue](docs/github-feedback.md)
