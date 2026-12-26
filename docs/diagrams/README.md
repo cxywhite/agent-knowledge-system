@@ -10,4 +10,16 @@ python -I -B docs/diagrams/render_system_architecture.py NEW_OUTPUT_DIRECTORY
 
 The renderer writes SVG, PDF and a 240 dpi PNG, refuses existing output files and checks text bounds. Inspect the result at document width before publication. SVG retains editable text; PDF embeds the font.
 
+## Distribution overview
+
+The [layout refinement](refine_distributed_layout.py) preserves the original node artwork and adjusts only the top labels and bottom captions. Both side headings share a baseline; current use and planned peer requests occupy distinct rows. The preserved input is `docs/assets/distributed.png`.
+
+With Pillow and the documented fonts, run from the checkout root with a fresh output file:
+
+```console
+python -I -B docs/diagrams/refine_distributed_layout.py --input docs/assets/distributed.png --output ../distributed-layout-check.png
+```
+
+## Previous system layout
+
 The [previous Mermaid source](system-architecture-previous.mmd) is preserved for comparison. Its long horizontal layout was replaced after a GitHub rendering review on 2026-12-26. The current [architecture page](../architecture.md#system-architecture) uses the vertically arranged SVG.
