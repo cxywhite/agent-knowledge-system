@@ -1,0 +1,18 @@
+flowchart LR
+    A["Codex, DSH or another agent"] --> B["Local adapter<br/>CLI or JSON protocol"]
+    B --> C["Identity, scope and permission checks"]
+    B -. "prototype" .-> S["Runtime session tree"]
+    C --> R["Daily retrieval<br/>lexical index"]
+    X["Vector and hybrid research"] -. "separate evaluation" .-> R
+    R --> E["Structural gate<br/>visibility, revision and disputes"]
+    E --> J["Agent reviews conditions<br/>and source support"]
+    J --> A
+    E --> L["Versioned local records"]
+    L --> I["Derived indexes<br/>search, summaries and relations"]
+    I --> R
+    S -. "proposed handoff" .-> D["Reviewed archive candidate"]
+    D --> V["Owner or trusted maintenance review"]
+    V --> L
+    L --> P["Reviewed offline reader package"]
+    P --> N["Another authorized node"]
+    N -. "planned request path" .-> C
