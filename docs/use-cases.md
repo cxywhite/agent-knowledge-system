@@ -44,7 +44,7 @@ The package is delivered explicitly. Requests for additional private source mate
 
 ## View without animation
 
-The homepage animations play twice and stop on a complete result. These stills preserve the same examples.
+The homepage presents the three examples in one synchronized row. It plays twice and stops on the complete results. These larger individual stills preserve the same examples.
 
 ### A troubleshooting note follows the task
 
@@ -60,7 +60,7 @@ The homepage animations play twice and stop on a complete result. These stills p
 
 ## Artwork and provenance
 
-The [editable renderer](diagrams/render_use_cases.py) produces the three GIFs, matching stills and inspection frames with Pillow. It uses the saved diagnostic lead and the published values described above. Animation timing expresses reading order and carries no performance measurement.
+The [editable renderer](diagrams/render_use_cases.py) produces the three GIFs, matching stills and inspection frames with Pillow. It uses the saved diagnostic lead and the published values described above. The [composition script](diagrams/combine_use_cases.py) combines their existing timelines into the homepage row. Animation timing expresses reading order and carries no performance measurement.
 
 Run from the repository root with an unused destination.
 

@@ -52,14 +52,20 @@ text(1200,1107,'You and your agents',48,bold=True,anchor='ms')
 for x,label in [(400,'Search locally'),(1200,'Check source & revision'),(2000,'Read selected sections')]:
     text(x,1180,label,40,muted,anchor='ms')
 
-# Planned work uses a separate, compact two-column caption.
+# Center the heading group and both explanation lines within the band.
 draw.rounded_rectangle((58,1240,2342,1414),radius=28,fill='#E0F2F1')
-for x in range(106,200,27):draw.line([(x,1328),(x+15,1328)],fill=teal,width=6)
-draw.polygon([(224,1328),(205,1317),(205,1339)],fill=teal)
-text(254,1343,'Planned peer requests',40,teal,True)
-draw.line([(754,1270),(754,1384)],fill='#B5DAD7',width=2)
-text(810,1310,'Request a section from another node.',38)
-text(810,1370,'The source checks permissions and revision.',38,muted)
+heading='Planned peer requests'
+heading_font=ImageFont.truetype(args.bold_font,40)
+heading_width=draw.textlength(heading,font=heading_font)
+group_left=(2400-(118+30+heading_width))/2
+for offset in range(0,94,27):
+    x=group_left+offset
+    draw.line([(x,1271),(x+15,1271)],fill=teal,width=6)
+tip=group_left+118
+draw.polygon([(tip,1271),(tip-19,1260),(tip-19,1282)],fill=teal)
+text(group_left+148,1286,heading,40,teal,True)
+text(1200,1335,'Request a section from another node.',38,anchor='ms')
+text(1200,1385,'The source checks permissions and revision.',38,muted,anchor='ms')
 
 assert ImageChops.difference(before.crop((0,303,2400,1036)),im.crop((0,303,2400,1036))).getbbox() is None
 args.output.parent.mkdir(parents=True,exist_ok=True)

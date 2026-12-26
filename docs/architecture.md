@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Agent protocol](agents.md) · [Node boundaries](nodes.md) · [Roadmap](development-roadmap.md)
 
-![A shared collection of reviewed material above cloud, edge and personal nodes. Each node has its own private store. Dashed arrows indicate planned requests.](assets/distributed-layout.png)
+![A shared collection of reviewed material above cloud, edge and personal nodes. Each node has its own private store. Dashed arrows indicate planned requests.](assets/distributed-centered.png)
 
 **Figure 1.** Distributed storage and sharing boundary. Each node keeps a private local store. Reviewed material moves through offline packages, while peer requests remain a planned extension.
 

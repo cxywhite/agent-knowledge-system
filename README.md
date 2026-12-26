@@ -19,11 +19,7 @@ The practical promise is simple. Save a fix, a project decision or a writing pre
 
 Ask your connected Codex or DSH agent in your own words. Start with a problem you recognize.
 
-<p align="center">
-  <a href="docs/use-cases.md#fix-a-recurring-setup-problem"><img src="docs/assets/use-cases/reuse-a-fix.gif" width="280" alt="Fix your environment. Reuse a DSH installation note to check the Node version and PATH ordering after conda initialization."></a>
-  <a href="docs/use-cases.md#find-an-answer-in-a-long-report"><img src="docs/assets/use-cases/read-the-useful-part.gif" width="280" alt="Find answers in reports. Compare Granite and Jina by opening the CPU timing section, then keep the answer linked to its source."></a>
-  <a href="docs/use-cases.md#take-reviewed-knowledge-to-another-node"><img src="docs/assets/use-cases/carry-reviewed-knowledge.gif" width="280" alt="Take knowledge with you. Deliver a reviewed offline guide to another node while private records stay local."></a>
-</p>
+[![Three side-by-side examples: reuse a DSH setup experience, find CPU timings in a report, and take reviewed knowledge to another node.](docs/assets/use-cases/three-use-cases.gif)](docs/use-cases.md)
 
 **[Troubleshoot a setup](docs/use-cases.md#fix-a-recurring-setup-problem)** · **[Ask a report](docs/use-cases.md#find-an-answer-in-a-long-report)** · **[Reuse across devices](docs/use-cases.md#take-reviewed-knowledge-to-another-node)**
 
@@ -45,9 +41,9 @@ The token result is a measured trade-off. In a separate local Tiny-Jev 1.7B clas
 **Available today** · Codex and DSH use through fixed local entry points, local stores, English and Chinese search, a JSON protocol, revisions, evidence checks, bounded reads and reviewed offline packages.<br>
 **Planned separately** · [On-demand requests between nodes](docs/association-trial.md#proposed-architecture-for-requesting-originals-across-nodes), live synchronization and [support for additional agent clients](docs/development-roadmap.md#distributed-personal-knowledge).
 
-## Keep local knowledge private; share what helps
+## Local knowledge, shared experience
 
-![You choose what enters the shared collection. Offline packages reach separate local readers. Daily use and planned peer requests are shown in distinct rows.](docs/assets/distributed-layout.png)
+![You choose what enters the shared collection. Offline packages reach separate local readers. Daily use and planned peer requests are shown in distinct rows.](docs/assets/distributed-centered.png)
 
 Each node keeps its own records. Reviewed material travels as an offline reader package. [Explore the architecture](docs/architecture.md) · [See sharing boundaries](docs/nodes.md)
 
