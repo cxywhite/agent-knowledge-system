@@ -107,6 +107,62 @@ def receipt(row, draft, actor_id):
     return dict(state="submitted", operation_id=draft["operation_id"],
                 payload_sha256=payload_digest(draft), number=number, issue_id=row["id"], url=url, readback_verified=True)
 
+def issue_summary(row):
+    require(type(row) is dict and "pull_request" not in row and
+            type(row.get("number")) is int and row["number"] > 0 and
+            type(row.get("title")) is str and row.get("state") in ("open", "closed"),
+            "unexpected_remote_result")
+    title = row["title"]
+    return dict(number=row["number"], title=title[:90], title_truncated=len(title) > 90,
+                state=row["state"], url=f"https://github.com/{REPOSITORY}/issues/{row['number']}")
+
+
+def issue_list(rows, page, offset):
+    """Cursor positions count raw GitHub rows, including skipped pull requests."""
+    require(type(rows) is list and len(rows) <= 20 and all(type(r) is dict for r in rows),
+            "unexpected_remote_result")
+    require(offset == 0 or offset < len(rows), "stale_cursor")
+    items = []
+    end = offset
+    while end < len(rows) and len(items) < 12:
+        if "pull_request" not in rows[end]:
+            items.append(issue_summary(rows[end]))
+        end += 1
+    while True:
+        cursor = (f"{page}:{end}" if end < len(rows) else
+                  f"{page + 1}:0" if len(rows) == 20 else None)
+        result = dict(state="issues", scope="updated_desc_live_not_snapshot", page=page,
+                      fetched_count=len(rows), scanned_from=offset, scanned_to_exclusive=end,
+                      returned_count=len(items), issues=items, next_cursor=cursor,
+                      truncated=cursor is not None)
+        if len(canonical(result)) + 1 <= 4096:
+            return result
+        # Resume at the first omitted Issue, even if the window also contains PRs.
+        items.pop()
+        end -= 1
+        while "pull_request" in rows[end]:
+            end -= 1
+
+
+def issue_page(row, number, offset):
+    require(type(row) is dict and "pull_request" not in row, "issue_unavailable")
+    item = issue_summary(row)
+    require(item["number"] == number and (row.get("body") is None or type(row["body"]) is str),
+            "unexpected_remote_result")
+    body = row.get("body") or ""
+    require(offset == 0 or offset < len(body), "invalid_offset")
+    item.update(title=row["title"], title_truncated=False)
+    end = min(offset + 3000, len(body))
+    while True:
+        result = dict(state="issue", issue=item, offset=offset, total_chars=len(body),
+                      body=body[offset:end], next_offset=end if end < len(body) else None,
+                      body_sha256=digest(body.encode("utf-8")))
+        if len(canonical(result)) + 1 <= 4096:
+            return result
+        require(end - offset > 1, "budget_blocked")
+        end = (offset + end) // 2
+
+
 def describe(command):
     if command == "version":
         return dict(state="ready", protocol="github-feedback/1", repository=REPOSITORY)
@@ -115,6 +171,7 @@ def describe(command):
                     commands={"version":"offline", "capabilities":"offline", "schema":"offline",
                               "prepare":"local_create", "status OP":"local_read", "preview OP OFFSET":"local_read",
                               "doctor":"authenticated_read", "list":"authenticated_read",
+                              "list PAGE:OFFSET":"authenticated_read", "read NUMBER [OFFSET]":"authenticated_read",
                               "query OP":"authenticated_read_and_local_receipt",
                               "submit OP --reviewed SHA256":"explicit_remote_create"},
                     limits=dict(input_bytes=MAX_INPUT, title_chars=160, body_chars=12000, response_bytes=4096),

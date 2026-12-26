@@ -9,7 +9,7 @@ import json
 import uuid
 
 from agent_knowledge.storage.safeio import KBError, canonical, digest
-from agent_knowledge.storage.store import Store, ZERO
+from agent_knowledge.storage.store import MAX_BATCH, Store, ZERO
 from agent_knowledge.records.model import CONTRACT_VERSION, SCHEMA_VERSION, logical_name, valid_id, request_id, normalize_meta, revision_for, public_scan
 
 
@@ -232,12 +232,12 @@ class Service:
         return self.submit_batch([request], auto_index=auto_index)
 
     def submit_batch(self, requests, auto_index=True, *, owner_import=False, preview=False,
-                     with_budget=False):
-        if owner_import and self.context.caller != self.store.initial_policy["owner"]:
+                     with_budget=False, reviewed=None, body_only=False):
+        if (owner_import or body_only) and self.context.caller != self.store.initial_policy["owner"]:
             raise KBError("unavailable")
-        if preview and not owner_import:
+        if preview and not (owner_import or body_only):
             raise KBError("invalid_batch")
-        if not isinstance(requests, list) or not 1 <= len(requests) <= 1000:
+        if not isinstance(requests, list) or not 1 <= len(requests) <= MAX_BATCH:
             raise KBError("invalid_batch")
         # A batch is one logical operation; per-item identifiers must agree.
         permitted = {"change_id", "candidate_revision", "id", "base_revision", "parent_revisions",
@@ -247,11 +247,17 @@ class Service:
                 raise KBError("unknown_request_field")
         first = requests[0]
         operation = first.get("operation", "submit")
+        if body_only and (owner_import or operation != "revise" or len(requests) != 1
+                          or set(first) - {"operation", "change_id", "candidate_revision", "id",
+                                           "base_revision", "body", "actor_claim"}):
+            raise KBError("invalid_request")
         if operation not in {"submit", "revise", "migrate"}:
             raise KBError("unsupported_operation")
         space = logical_name(first.get("space", "personal"))
         key = self._key(operation, space, first.get("change_id"), first.get("candidate_revision"))
         request_digest = digest(canonical(requests))
+        if reviewed is not None and (not owner_import or preview or reviewed != request_digest):
+            raise KBError("review_digest_mismatch")
         with self.store.locked():
             state = self._state()
             profile = self._profile(state, "write")
@@ -266,6 +272,22 @@ class Service:
             replay = self._replay(state, key, request_digest)
             if replay:
                 return self._enrich_ack(state, replay)
+            if body_only:
+                eid = valid_id(first.get("id"))
+                base = first.get("base_revision")
+                if not isinstance(base, str) or state["heads"].get(eid) != {base}:
+                    raise KBError("stale_base_revision")
+                parent = state["entries"][(eid, base)]
+                if not self._visible(state, parent) or state["policy"].get("owner") != self.context.caller:
+                    raise KBError("unavailable")
+                overlay = self._overlay(state, parent)
+                from agent_knowledge.structure.projection import routed_revision
+                if (state["snapshot"]["incomplete"] or routed_revision(state, eid, base)
+                        or overlay["lifecycle"] != "active" or overlay["disputes"]
+                        or parent["meta"].get("dispute_refs")):
+                    raise KBError("review_required")
+                # Keep the submitted digest stable across retries. Expand only after replay.
+                requests = [dict(first, meta=parent["meta"], project=parent["scope"]["project"])]
             if owner_import:
                 from agent_knowledge.records.batch import validate_rows
                 validate_rows(self, state, requests)
@@ -278,6 +300,8 @@ class Service:
                 meta = normalize_meta(req.get("meta"), req.get("body"), extension_registry=self.extension_registry)
                 if not meta["project_ids"]:
                     meta["project_ids"] = [project]
+                if body_only and canonical(meta) != canonical(req["meta"]):
+                    raise KBError("review_required")
                 entry_id = valid_id(req["id"]) if "id" in req else str(uuid.uuid4())
                 if entry_id in seen_ids or entry_id in state["aliases"] or entry_id in batch_aliases:
                     raise KBError("duplicate_batch_id")
@@ -302,7 +326,11 @@ class Service:
                 elif parents or operation == "revise":
                     raise KBError("base_revision_unavailable")
                 for related in meta["related_ids"] + meta["replacement_ids"]:
-                    if related == entry_id or related not in state["heads"]:
+                    if related == entry_id:
+                        raise KBError("invalid_relation")
+                    if related not in state["heads"]:
+                        if operation == "migrate" and related in batch_ids:
+                            continue
                         raise KBError("invalid_relation")
                     if not all(self._visible(state, state["entries"][(related, r)]) for r in state["heads"][related]):
                         raise KBError("unavailable")
@@ -333,7 +361,7 @@ class Service:
                 entry["revision"] = revision_for(entry)
                 if with_budget:
                     from agent_knowledge.search.pages import entry_budget
-                    reading.append(dict(line=i + 1, **entry_budget(entry, req["body"])))
+                    reading.append(dict(line=i + 1, **entry_budget(entry, req["body"], owner_details=owner_import)))
                 objects[f"body-{len(entries)}"] = entry.pop("body").encode("utf-8")
                 entries.append(entry)
                 outcomes.append({"id": entry_id, "revision": entry["revision"],
@@ -346,9 +374,18 @@ class Service:
                       "sharing": "local_only", "requested_share": bool(first.get("requested_share", False))}
             if with_budget:
                 result["reading"] = reading
+            if owner_import:
+                from agent_knowledge.search.pages import evidence_rows
+                sources = {ref["source_id"] for entry in entries for ref in evidence_rows(entry["meta"])}
+                result.update(request_digest=request_digest, digest_version="canonical-json-sha256-v1",
+                              duplicate_check="exact_title_and_body", near_duplicate_check="not_performed",
+                              distinct_pageable_sources_in_batch=len(sources))
+            if body_only:
+                result.update(base_revision=first["base_revision"], metadata_preserved=True,
+                              body_changed=bool(entries))
             if preview:
-                return dict(state="preview", count=len(requests), reading=reading,
-                            change_id=first["change_id"], candidate_revision=first["candidate_revision"])
+                return {k: v for k, v in dict(result, state="preview", count=len(requests)).items()
+                        if k not in ("entries", "shared_receipt", "backup_ack", "sharing", "requested_share")}
             if first.get("requested_share"):
                 result["publication_lint"] = sorted(set(public_scan(requests)))
                 result["sharing"] = "quarantined" if result["publication_lint"] else "requires_registered_publication_adapter"

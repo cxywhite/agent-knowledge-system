@@ -51,7 +51,7 @@ Keep a project-specific observation in its project. Add another `project_ids` va
 
 ## Decide whether to use a record
 
-1. `lookup` returns up to three candidates. Choose a relevant, undisputed record with status `active`. If `hints_only` is set, only the hints matched. Check that the record addresses the intended question.
+1. `lookup` returns up to three candidates. Check `kind`, `verification`, lifecycle and `disputed` separately. A null value means the record has no declared value. `title_truncated` flags a shortened display title. The ID and revision remain intact. If `evidence` is `hints_only`, only hints matched. Match labels describe retrieval and cannot establish the truth of a claim.
 2. Run `selected ID REVISION` with the full ID and revision of that candidate. The read rechecks permissions, the current revision, and any disputes. Each compact response from `lookup` or `selected` is limited to 4096 bytes.
 3. Read the applicability conditions, exclusions, and scope of verification. Decide whether to use the record based on evidence from the current environment. Neither a candidate match nor a read count establishes task success.
 

@@ -28,7 +28,7 @@ _BUSINESS = {
 _OWNER_PAGES = (
     "metadata", "evidence", "actor", "conditions", "extensions",
     "metadata-lists", "metadata-details", "import-row", "import-evidence",
-    "expected-bodies",
+    "expected-bodies", "revise-body", "probe-import",
 )
 _SHA = {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64}
 _UUID = {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}
@@ -116,12 +116,17 @@ def _commands(profile):
                           "max_bytes": maximum}
         result[name] = {"argv": argv, "input": input_info, "schema": name}
     if profile == "owner":
+        result["status"]["lock_mode"] = "read_only"
+        result["verify-import"].update(lock_mode="read_only", probe_schema="probe-import")
+        result["revise"]["body_only_schema"] = "revise-body"
         result["status"]["argv_variants"] = [
             ["status"], ["status", "<submit|revise>", "<CHANGE_ID>", "<CANDIDATE_REVISION>"]]
         base = result["import-jsonl"]["argv"]
         result["import-jsonl"]["argv_variants"] = [
             base, base + ["--apply"], base + ["--candidate-revision", "<CANDIDATE_REVISION>"],
-            base + ["--candidate-revision", "<CANDIDATE_REVISION>", "--apply"]]
+            base + ["--candidate-revision", "<CANDIDATE_REVISION>", "--apply"],
+            base + ["--reviewed", "<SHA256>", "--apply"],
+            base + ["--candidate-revision", "<CANDIDATE_REVISION>", "--reviewed", "<SHA256>", "--apply"]]
         result["import-jsonl"]["input"]["max_lines"] = 1000
         result["import-jsonl"]["default_mode"] = "preview"
     return result
@@ -204,6 +209,23 @@ def _record_request(operation):
 
 
 def _owner_page(name):
+    if name == "revise-body":
+        fields = {"change_id": _REQUEST_ID, "candidate_revision": _REQUEST_ID, "id": _UUID,
+                  "base_revision": _SHA, "body": _text(500000, True), "actor_claim": _ref("actor"),
+                  "operation": {"const": "revise"}}
+        return _command({"anyOf": [_args("revise", "--body-only"), _args("revise", "--body-only", "--apply")]},
+                        _object(fields, ("change_id", "candidate_revision", "id", "base_revision", "body")),
+                        links=("actor",), checks=["Preview by default. Apply rechecks the current active, undisputed head.",
+                            "Preserves complete metadata and private scope. Review evidence before changing the body."])
+    if name == "probe-import":
+        item = _object({"line": {"type": "integer", "minimum": 1, "maximum": 1000},
+                        "q": _query()["properties"]["q"], "kind": _enum("alias", "natural", "independent", "follow_up")},
+                       ("line", "q", "kind"))
+        return _command(_args("verify-import", "--probe"), _object({
+            "change_id": _REQUEST_ID, "candidate_revision": _REQUEST_ID, "generation": _SHA,
+            "queries": _array(item, 10, 1)}, ("change_id", "generation", "queries")),
+            checks=["Use the generation from verify-import. Only personal submit receipts are supported.",
+                    "Top-three ranks only. Report exact titles and registered aliases separately from independent queries."])
     if name in ("submit", "revise"):
         return _command(_args(name), _record_request(name), links=("metadata", "actor"), checks=[
             "One JSON object; duplicate fields rejected; operation defaults to the argv command.",
@@ -219,18 +241,19 @@ def _owner_page(name):
                    "storage_unavailable": "owner_check_store"})
     if name == "import-jsonl":
         base = ["import-jsonl", "--change-id", _REQUEST_ID]
-        variants = [_args(*base), _args(*base, "--apply"),
-                    _args(*base, "--candidate-revision", _REQUEST_ID),
-                    _args(*base, "--candidate-revision", _REQUEST_ID, "--apply")]
+        variants = []
+        for prefix in (base, base + ["--candidate-revision", _REQUEST_ID]):
+            # Only the unpinned form may omit the final --apply.
+            variants.append(dict(_args(*prefix, "--apply"), minItems=len(prefix)))
+            variants.append(_args(*prefix, "--reviewed", _SHA, "--apply"))
         return _command({"anyOf": variants}, _array(_ref("import-row"), 1000, 1),
                         links=("import-row",), checks=[
-            "stdin schema is the decoded sequence of JSONL rows, not a JSON array on the wire.",
-            "Total raw input <= 2097152 bytes including BOMs/newlines; 1..1000 lines; no blank lines.",
-            "Each line is decoded with utf-8-sig; duplicate JSON fields rejected.",
-            "candidate_revision defaults to 1; --apply must be last; omission means preview.",
-            "Import supplies operation=submit and shared request identifiers; no per-row overrides.",
-            "Runtime also rejects duplicate/existing records, id/alias conflicts, inaccessible relations and missing required evidence."
-        ], errors={"batch_limit": "reduce_batch_before_submission", "empty_batch": "read_command_schema",
+            "JSONL on stdin, one UTF-8 object per line. No blank lines or duplicate fields.",
+            "The raw byte limit includes BOMs and line endings. The schema describes decoded rows.",
+            "candidate_revision defaults to 1. Preview unless --apply is last.",
+            "Use --reviewed with the preview request_digest to bind ordered rows and request IDs.",
+            "Checks exact duplicates, aliases, relations and required evidence under lock."
+        ], errors={"review_digest_mismatch": "preview_again", "batch_limit": "reduce_batch_before_submission", "empty_batch": "read_command_schema",
                    "invalid_row": "read_import_row_schema", "invalid_evidence": "read_import_evidence_schema",
                    "duplicate_record": "review_batch", "existing_record": "review_existing_record",
                    "idempotency_conflict": "reconcile_original_operation"})
@@ -260,7 +283,7 @@ def _owner_page(name):
         return _command({"anyOf": [
             _args("status"), _args("status", _enum("submit", "revise"), _REQUEST_ID, _REQUEST_ID)
         ]}, checks=["Bare status reads store status; the four-argument form reconciles the original operation in personal space.",
-                    "A missing acknowledgement is not permission to retry with a new change id."],
+                    "Owner authorization and a read-only lock are required. Keep the original change ID."],
                         errors={"not_acknowledged": "reconcile_original_operation",
                                 "invalid_request_id": "read_command_schema", "unavailable": "owner_check_authorization"})
     if name in ("diagnose", "index"):
@@ -530,6 +553,8 @@ def describe(argv, profile, release, package_sha256) -> dict | None:
                      schema_entry=["schema", "<NAME>"],
                      schema_semantics="Parser shapes plus documented runtime checks; local refs, no URI fetch.",
                      error_actions="Catalog hints only; business commands keep their existing error envelopes.")
+        if profile != "feedback":
+            value["original_document_binding"] = "unsupported"
     else:
         name = argv[1]
         if name not in _names(profile):

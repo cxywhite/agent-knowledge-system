@@ -99,4 +99,5 @@ def import_batch(service, args, stdin):
         require(path.is_file(), "invalid_input")
         with path.open("rb") as stream:
             rows = parse_lines(stream, args.change_id, args.candidate_revision)
-    return service.submit_batch(rows, owner_import=True, preview=not args.apply, with_budget=True)
+    return service.submit_batch(rows, owner_import=True, preview=not args.apply, with_budget=True,
+                                reviewed=getattr(args, "reviewed", None))

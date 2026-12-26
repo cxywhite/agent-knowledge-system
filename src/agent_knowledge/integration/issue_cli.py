@@ -3,7 +3,8 @@ import json
 import re
 import sys
 from agent_knowledge.integration.issue_contract import (
-    FeedbackError, PREFIX, REPOSITORY, canonical, decode, describe, operation, require)
+    FeedbackError, PREFIX, REPOSITORY, canonical, decode, describe, issue_list, issue_page,
+    operation, require)
 from agent_knowledge.integration.issue_service import Ledger
 from agent_knowledge.integration.issue_transport import GitHub
 from agent_knowledge.storage.safeio import KBError
@@ -36,7 +37,13 @@ def dispatch(argv, stdin, root, bindings):
     if len(argv) == 3 and argv[0] == "preview":
         require(re.fullmatch(r"0|[1-9][0-9]{0,4}", argv[2]) is not None, "invalid_offset")
         return Ledger(root).preview(operation(argv[1]), int(argv[2]))
-    if argv in (["doctor"], ["list"]):
+    if len(argv) in (2, 3) and argv[0] == "read":
+        require(re.fullmatch(r"[1-9][0-9]{0,9}", argv[1]) is not None, "invalid_number")
+        cursor = argv[2] if len(argv) == 3 else "0"
+        require(re.fullmatch(r"0|[1-9][0-9]{0,5}", cursor) is not None, "invalid_offset")
+        row = GitHub(bindings, root.parent)(PREFIX + "/issues/" + argv[1])
+        return issue_page(row, int(argv[1]), int(cursor))
+    if argv == ["doctor"] or (len(argv) in (1, 2) and argv[0] == "list"):
         api = GitHub(bindings, root.parent)
         if argv == ["doctor"]:
             repo = api(PREFIX)
@@ -45,12 +52,11 @@ def dispatch(argv, stdin, root, bindings):
                         authenticated_repository_read=True, issue_creation="not_exercised",
                         issues_enabled=repo.get("has_issues") is True, archived=bool(repo.get("archived")),
                         next_action="list_before_prepare")
-        rows = api(PREFIX + "/issues?state=all&sort=updated&direction=desc&per_page=20")
-        require(type(rows) is list, "unexpected_remote_result")
-        return dict(state="issues", scope="recent_20_not_exhaustive", issues=[
-            dict(number=r["number"], title=r["title"][:90], state=r["state"],
-                 url="https://github.com/"+REPOSITORY+"/issues/"+str(r["number"]))
-            for r in rows if "pull_request" not in r][:12])
+        cursor = argv[1] if len(argv) == 2 else "1:0"
+        require(re.fullmatch(r"[1-9][0-9]{0,8}:(?:[0-9]|1[0-9])", cursor) is not None, "invalid_cursor")
+        page, offset = map(int, cursor.split(":"))
+        rows = api(PREFIX + f"/issues?state=all&sort=updated&direction=desc&per_page=20&page={page}")
+        return issue_list(rows, page, offset)
     if len(argv) == 2 and argv[0] == "query":
         return Ledger(root).query(operation(argv[1]), GitHub(bindings, root.parent))
     if len(argv) == 4 and argv[0] == "submit" and argv[2] == "--reviewed":
@@ -69,4 +75,4 @@ def main(argv, root, bindings):
     if len(wire) > 4096:
         wire = canonical(dict(state="budget_blocked", next_action="use_specific_operation"))+b"\n"
     sys.stdout.buffer.write(wire)
-    return 0 if result.get("state") in ("ready","capabilities","schema","prepared","submitted","issues","preview") else 2
+    return 0 if result.get("state") in ("ready","capabilities","schema","prepared","submitted","issues","issue","preview") else 2

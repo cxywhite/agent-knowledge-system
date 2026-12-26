@@ -8,7 +8,7 @@ import sys
 
 
 from agent_knowledge.storage.safeio import KBError, canonical, check_local
-from agent_knowledge.storage.store import Store
+from agent_knowledge.storage.store import DEFAULT_BYTE_LIMIT, DEFAULT_FILE_LIMIT, Store
 from agent_knowledge.records.service import Service
 
 
@@ -33,8 +33,8 @@ def parser():
     cli.add_argument("--root", type=Path, help="Explicit initialized local knowledge directory")
     commands = cli.add_subparsers(dest="command", required=True)
     init = commands.add_parser("init"); init.add_argument("--project", default="demo")
-    init.add_argument("--byte-limit", type=int, default=256 * 1024 * 1024)
-    init.add_argument("--file-limit", type=int, default=30000)
+    init.add_argument("--byte-limit", type=int, default=DEFAULT_BYTE_LIMIT)
+    init.add_argument("--file-limit", type=int, default=DEFAULT_FILE_LIMIT)
     commands.add_parser("capabilities")
     commands.add_parser("lookup", help="Read one bounded search request from stdin")
     selected = commands.add_parser("selected", help="Read a current undisputed revision")
@@ -47,11 +47,13 @@ def parser():
         page.add_argument(cursor, type=int)
     commands.add_parser("diagnose", help="Check the existing store and lock without writing")
     commands.add_parser("reader-health", help="Query-free reader capability preflight")
-    commands.add_parser("verify-import", help="Owner receipt readback; bounded JSON on stdin")
+    verify = commands.add_parser("verify-import", help="Owner receipt readback; bounded JSON on stdin")
+    verify.add_argument("--probe", action="store_true", help="Check target ranks on one verified generation")
     batch = commands.add_parser("import-jsonl", help="Preview one local batch unless --apply is given")
     batch.add_argument("--input", type=Path)
     batch.add_argument("--change-id", required=True)
     batch.add_argument("--candidate-revision", default="1")
+    batch.add_argument("--reviewed", help="Require the SHA-256 from the matching preview on --apply")
     batch.add_argument("--apply", action="store_true")
     commands.add_parser("metadata-capabilities")
     commands.add_parser("serve-stdio", help="Reuse one local process over bounded JSON lines")
@@ -121,10 +123,11 @@ def dispatch(args):
     if args.command == "reader-health":
         from agent_knowledge.search.health import reader_health
         return reader_health(args.root.absolute())
-    service = Service(Store(args.root, read_only=args.command == "verify-import"))
+    read_only = args.command in {"verify-import", "status"} or (args.command == "import-jsonl" and not args.apply)
+    service = Service(Store(args.root, read_only=read_only))
     if args.command == "verify-import":
-        from agent_knowledge.records.receipt_verify import read_request, verify_import
-        return verify_import(service, read_request(sys.stdin.buffer))
+        from agent_knowledge.records.receipt_verify import probe_import, read_request, verify_import
+        return (probe_import if args.probe else verify_import)(service, read_request(sys.stdin.buffer))
     if args.command == "diagnose":
         info = service.status()
         return dict(lock="acquired", mode="read_write", incomplete=info["incomplete_artifacts"],

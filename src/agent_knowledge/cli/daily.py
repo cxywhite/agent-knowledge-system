@@ -35,7 +35,7 @@ def _reader(root, argv):
     return run(b"", (valid_id(entry), sha(revision)), root=root, page=page)
 
 
-def _submit(root, command):
+def _submit(root, command, *, body_only=False, preview=False):
     raw = sys.stdin.buffer.read(MAX_BYTES + 1)
     require(len(raw) <= MAX_BYTES, "size_limit")
     try:
@@ -53,7 +53,8 @@ def _submit(root, command):
     require(type(parents) is list, "invalid_parents")
     for revision in parents:
         sha(revision)
-    return Service(Store(root)).submit_batch([data], with_budget=command == "submit")
+    return Service(Store(root, read_only=preview)).submit_batch(
+        [data], with_budget=command == "submit" or body_only, body_only=body_only, preview=preview)
 
 
 def _owner(root, argv):
@@ -62,8 +63,13 @@ def _owner(root, argv):
         case ["verify-import"]:
             from agent_knowledge.records.receipt_verify import read_request, verify_import
             return verify_import(Service(Store(root, read_only=True)), read_request(sys.stdin.buffer))
+        case ["verify-import", "--probe"]:
+            from agent_knowledge.records.receipt_verify import read_request, probe_import
+            return probe_import(Service(Store(root, read_only=True)), read_request(sys.stdin.buffer))
         case ["submit" | "revise"]:
             return _submit(root, argv[0])
+        case ["revise", "--body-only"] | ["revise", "--body-only", "--apply"]:
+            return _submit(root, "revise", body_only=True, preview=len(argv) == 2)
         case ["status" | "diagnose" | "index"]:
             pass
         case ["status", ("submit" | "revise") as operation, change, candidate]:
@@ -75,6 +81,9 @@ def _owner(root, argv):
             args.apply = options[-1:] == ["--apply"]
             if args.apply:
                 options.pop()
+                if options[-2:-1] == ["--reviewed"]:
+                    args.reviewed = sha(options.pop())
+                    options.pop()
             if options:
                 require(len(options) == 2 and options[0] == "--candidate-revision", "invalid_arguments")
                 args.candidate_revision = request_id(options[1])
@@ -105,7 +114,10 @@ def main(root, role, argv) -> int:
             # Some validation details contain user-supplied metadata.
             detail = error.detail if re.fullmatch(r"line [1-9][0-9]{0,3}", error.detail) else ""
             reason = error.code if re.fullmatch(r"[a-z][a-z0-9_]{0,63}", error.code) else "unavailable"
-            wire = canonical({"ok": False, "error": reason, "detail": detail}) + b"\n"
+            failure = {"ok": False, "error": reason, "detail": detail}
+            if argv[:1] == ["status"] and reason in ("lock_access_denied", "lock_unavailable", "writer_busy"):
+                failure.update(stage="lock", required_mode="read_only", next_action="reconcile_original_operation")
+            wire = canonical(failure) + b"\n"
     except Exception as error:
         if role == "reader":
             wire = b'{"state":"unavailable"}\n'

@@ -14,19 +14,26 @@ def size(result):
     return len(canonical(result)) + 1
 
 
+def _filter_reason(ref):
+    if ref.get("available", True) is not True:
+        return "unavailable"
+    if ref.get("private") or ref.get("visibility", "public") not in ("public", "shared"):
+        return "restricted_visibility"
+    if not all(re.fullmatch(r"[\w.-]{1,200}", ref[k]) for k in ("id", "source_id")):
+        return "invalid_identifier"
+    if public_scan({k: ref[k] for k in ("id", "source_id", "summary")}) or re.search(
+            r"(?i)(?:https?://|[\\/]|@|[\x00-\x1f]|(?:token|secret|password|authorization)\s*[:=])",
+            ref["summary"]):
+        return "privacy_filter"
+    return None
+
+
 def evidence_rows(meta, *, include_unmarked=False):
     """Allow only compact, available source labels and plain summaries. No raw paths."""
     for ref in meta.get("evidence_refs", ()):
-        if (ref.get("available", True) is not True or ref.get("agent_visible", include_unmarked) is not True
-                or ref.get("private") or ref.get("visibility", "public") not in ("public", "shared")):
+        if ref.get("agent_visible", include_unmarked) is not True or _filter_reason(ref):
             continue
         item = {k: ref[k] for k in ("id", "source_id", "summary")}
-        if not all(re.fullmatch(r"[\w.-]{1,200}", item[k]) for k in ("id", "source_id")):
-            continue
-        if public_scan(item) or re.search(
-                r"(?i)(?:https?://|[\\/]|@|[\x00-\x1f]|(?:token|secret|password|authorization)\s*[:=])",
-                item["summary"]):
-            continue
         checksum = ref.get("sha256")
         if isinstance(checksum, str) and re.fullmatch("[a-fA-F0-9]{64}", checksum):
             item["sha256"] = checksum
@@ -100,14 +107,20 @@ def budget(full):
                 limit=LIMIT, mode=mode)
 
 
-def entry_budget(entry, body):
+def entry_budget(entry, body, *, owner_details=False):
     full = projection(entry["id"], entry["revision"], entry.get("audit", {}).get("updated_at"),
                       entry["meta"], body)
     # Legacy unmarked references are not requests to expose evidence.
     marked_visible = sum(ref.get("agent_visible") is True
                          for ref in entry["meta"].get("evidence_refs", ()))
     filtered = marked_visible - full["evidence_pageable"]
-    return dict(budget(full), evidence_count=full["evidence_count"],
+    details = {}
+    if filtered and owner_details:
+        details["filtered_refs"] = [
+            dict(ordinal=i, reason=reason)
+            for i, ref in enumerate(entry["meta"]["evidence_refs"], 1)
+            if ref.get("agent_visible") is True and (reason := _filter_reason(ref))]
+    return dict(budget(full), **details, evidence_count=full["evidence_count"],
                 evidence_available=full["evidence_available"],
                 evidence_pageable=full["evidence_pageable"],
                 evidence_filtered=filtered,

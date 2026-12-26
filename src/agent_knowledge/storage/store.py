@@ -13,6 +13,35 @@ import uuid
 from agent_knowledge.storage.safeio import KBError, canonical, digest, new_root, read_bytes, read_json, safe_path, write_new, check_local
 
 ZERO = "0" * 64
+DEFAULT_BYTE_LIMIT = 256 * 1024 * 1024
+DEFAULT_FILE_LIMIT = 30000
+MAX_BATCH = 1000
+
+
+def _windows_read_lock(stream, deadline):
+    """Share byte zero with readers. CRT locking uses an exclusive lock even for LK_NBRLCK."""
+    import ctypes
+    from ctypes import wintypes
+    import msvcrt
+
+    class Overlapped(ctypes.Structure):
+        _fields_ = [("internal", ctypes.c_size_t), ("high", ctypes.c_size_t),
+                    ("offset", wintypes.DWORD), ("offset_high", wintypes.DWORD),
+                    ("event", wintypes.HANDLE)]
+
+    lock = ctypes.WinDLL("kernel32", use_last_error=True).LockFileEx
+    lock.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD,
+                     wintypes.DWORD, ctypes.POINTER(Overlapped)]
+    lock.restype = wintypes.BOOL
+    handle = msvcrt.get_osfhandle(stream.fileno())
+    # LOCKFILE_FAIL_IMMEDIATELY without LOCKFILE_EXCLUSIVE_LOCK. Same range as the writer.
+    while not lock(handle, 1, 0, 1, 0, ctypes.byref(Overlapped())):
+        error = ctypes.get_last_error()
+        if error != 33:  # ERROR_LOCK_VIOLATION
+            raise KBError("lock_access_denied" if error == 5 else "lock_unavailable")
+        if time.monotonic() >= deadline:
+            raise KBError("writer_busy")
+        time.sleep(0.02)
 
 
 def physical_identity(root: Path) -> dict:
@@ -23,8 +52,8 @@ def physical_identity(root: Path) -> dict:
 
 class Store:
     @classmethod
-    def create(cls, root: Path, owner="owner", project="demo", byte_limit=256 * 1024 * 1024,
-               file_limit=30000):
+    def create(cls, root: Path, owner="owner", project="demo", byte_limit=DEFAULT_BYTE_LIMIT,
+               file_limit=DEFAULT_FILE_LIMIT):
         from agent_knowledge.records.model import logical_name
         logical_name(owner); logical_name(project)
         if type(byte_limit) is not int or byte_limit < 16384 or type(file_limit) is not int or file_limit < 20:
@@ -94,20 +123,24 @@ class Store:
                 if os.name == "nt":
                     import msvcrt
                     deadline = time.monotonic() + 10
-                    while True:
-                        try:
-                            stream.seek(0); msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
-                            break
-                        except OSError:
-                            if time.monotonic() >= deadline:
-                                raise KBError("writer_busy") from None
-                            time.sleep(0.02)
+                    if self._read_only:
+                        _windows_read_lock(stream, deadline)
+                    else:
+                        while True:
+                            try:
+                                stream.seek(0); msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+                                break
+                            except OSError:
+                                if time.monotonic() >= deadline:
+                                    raise KBError("writer_busy") from None
+                                time.sleep(0.02)
                 else:
                     import fcntl
                     deadline = time.monotonic() + 10
+                    mode = fcntl.LOCK_SH if self._read_only else fcntl.LOCK_EX
                     while True:
                         try:
-                            fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                            fcntl.flock(stream.fileno(), mode | fcntl.LOCK_NB)
                             break
                         except BlockingIOError:
                             if time.monotonic() >= deadline:
@@ -284,7 +317,7 @@ class Store:
             raise KBError("reserved_field")
         snapshot = self.snapshot()
         objects = objects or {}
-        if (not isinstance(objects, dict) or len(objects) > 1000
+        if (not isinstance(objects, dict) or len(objects) > MAX_BATCH
                 or any(not isinstance(name, str) or len(name) > 64 or not name.isascii() for name in objects)):
             raise KBError("invalid_object_names")
         data = canonical(event)

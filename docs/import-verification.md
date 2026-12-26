@@ -1,6 +1,6 @@
 # Import visibility, receipt verification, and reader preflight checks
 
-Updated 2026-12-24. Covers Issues #5, #6, and #7.
+Use the original change ID to check what was saved and which revisions a reader can find.
 
 ## Previews and final receipts
 
@@ -13,6 +13,10 @@ Each row's `reading` field reflects what the reader can actually see. Previews a
 | `evidence_filtered` | References explicitly marked `agent_visible=true` that fail filtering |
 
 When `evidence_filtered` exceeds zero, `warnings` includes `agent_visible_evidence_filtered`. Warnings omit the summaries. Even a slash in a unit of measure can trigger the filter. Check the preview warnings before deciding how to describe the sources.
+
+Owner import previews and receipts identify filtered references by one-based `line` and `filtered_refs[].ordinal`. The reason is one of `unavailable`, `restricted_visibility`, `invalid_identifier` or `privacy_filter`. The diagnostic omits the rejected values. The reader receives only aggregate counts.
+
+`distinct_pageable_sources_in_batch` counts unique visible, expandable source IDs across the import. `verify-import` returns `counts.distinct_pageable_sources_on_page` for the page it actually checked. Never sum the page values. Several references can point to one source, and distinct identifiers alone cannot establish independence.
 
 ## Verify a batch by its original ID
 
@@ -59,11 +63,17 @@ Filtered evidence or incomplete indexing triggers `review_required`.
 
 The verifier checks a two-second processing budget between rows, with a maximum of 25 rows per page. It waits up to ten seconds for the existing lock. The processing budget cannot interrupt snapshot verification or operating system I/O, so it sets no hard upper bound on how long the lock is held. On error, reconcile the original ID first. Do not retry the write.
 
+## Check retrieval separately
+
+After verification, the owner can pass one JSON object to `verify-import --probe`. Include the original `change_id`, optional `candidate_revision`, verified `generation` and one to ten `queries`. Each query contains the original `q`, the expected one-based receipt `line` and a caller-supplied `kind` of `alias`, `natural`, `independent` or `follow_up`. See `schema probe-import` on the installed owner.
+
+The check uses the reader's visible candidates and top-three ranking for a personal submit receipt. It returns the expected revision's rank or a miss, with separate flags for exact title and registered alias matches. Report those matches separately from independent questions. A hit measures discovery only. Exclude `not_evaluable` and unavailable results from miss counts. Restart verification after `generation_changed`. The check never stores questions or returns unrelated hits.
+
 ## Reader preflight checks
 
 The reader's `health` command takes no query. It checks the actual store binding, existing lock, committed snapshot, current read permissions, and index. It returns a predefined status, stage, check results, and next action. It returns no content or identity information. A `ready` result applies only to that check. Each read repeats verification.
 
-The reader opens the existing `writer.lock` with a read-only handle and acquires the original exclusive lock. Owner writes use a read/write handle and the same exclusive lock. A read-only `Store` rejects attempts to append, write objects, or reserve capacity.
+Readers acquire a shared lock on the existing `writer.lock` with a read-only handle. Owner writes require an exclusive lock over the same range. A read-only `Store` rejects attempts to append, write objects, or reserve capacity.
 
 If the lock file is missing, the lock cannot be acquired, or the binding changes, the reader denies access. It never creates a lock, changes permissions, or proceeds without locking. `read_only_filesystem_supported` is `true` only when the current read-only lock check succeeds.
 

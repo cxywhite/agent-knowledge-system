@@ -4,7 +4,7 @@ import re
 import time
 
 from agent_knowledge.records.model import logical_name, request_id
-from agent_knowledge.search.pages import entry_budget
+from agent_knowledge.search.pages import entry_budget, evidence_rows
 from agent_knowledge.storage.safeio import KBError, digest
 from agent_knowledge.structure.projection import routed_revision
 from agent_knowledge.usage.contract import require
@@ -18,6 +18,65 @@ def read_request(stream):
         return json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique)
     except (ValueError, UnicodeError, RecursionError):
         raise KBError("invalid_json") from None
+
+
+def probe_import(service, request):
+    """Check target ranks on one generation without returning query text or other hits."""
+    from agent_knowledge.search.index import _normalize
+    from agent_knowledge.search.lookup import parse, rank, search_scope
+    from agent_knowledge.storage.safeio import canonical
+
+    require(type(request) is dict and set(request) <= {
+        "change_id", "candidate_revision", "generation", "queries"}, "invalid_request")
+    change = request_id(request.get("change_id"))
+    candidate = request_id(request.get("candidate_revision", "1"))
+    generation = request.get("generation")
+    require(type(generation) is str and re.fullmatch("[a-f0-9]{64}", generation), "invalid_generation")
+    queries = request.get("queries")
+    require(type(queries) is list and 1 <= len(queries) <= 10, "invalid_request")
+    for item in queries:
+        require(type(item) is dict and set(item) == {"line", "q", "kind"}
+                and type(item["line"]) is int and 1 <= item["line"] <= 1000
+                and item["kind"] in ("alias", "natural", "independent", "follow_up"), "invalid_request")
+        parse(canonical({"q": item["q"]}))
+    owner = service.store.initial_policy["owner"]
+    require(service.context.caller == owner, "unavailable")
+    with service.store.locked():
+        state = service._state()
+        profile = service._profile(state)
+        require(state["policy"].get("owner") == owner and "personal" in profile["spaces"], "unavailable")
+        if generation != state["snapshot"]["generation"]:
+            return dict(state="generation_changed", next_action="restart_verification", writes=0)
+        if state["snapshot"]["incomplete"] or state["index_content_generation"] != state["content_generation"]:
+            return dict(state="not_evaluable", writes=0)
+        previous = state["requests"].get(service._key("submit", "personal", change, candidate))
+        if previous is None:
+            return dict(state="not_acknowledged", writes=0)
+        service._check_receipt_scope(state, previous["result"])
+        refs = previous["result"]["entries"]
+        segments, allowed = search_scope(service, state)
+        results = []
+        for number, item in enumerate(queries, 1):
+            line = item["line"]
+            require(line <= len(refs), "invalid_request")
+            ref = refs[line - 1]
+            key = ref["id"], ref["revision"]
+            entry = state["entries"][key]
+            meta = entry["meta"]
+            control = service._overlay(state, entry)
+            row = dict(number=number, line=line, kind=item["kind"], state="not_evaluable", rank=None)
+            results.append(row)
+            if (key not in allowed or control["lifecycle"] != "active" or control["disputes"]
+                    or meta.get("dispute_refs") or meta.get("required_extensions")):
+                continue
+            query = _normalize(item["q"].strip())
+            aliases = meta.get("question_aliases", []) + meta.get("aliases", [])
+            hits = rank(segments, allowed, {"q": item["q"]}, limit=3)
+            pos = next((i for i, hit in enumerate(hits, 1) if (hit["id"], hit["revision"]) == key), None)
+            row.update(state="hit" if pos else "miss", rank=pos,
+                       exact_title=query == _normalize(meta["title"]),
+                       registered_alias=any(query == _normalize(alias) for alias in aliases))
+        return dict(state="probed", generation=generation, results=results, writes=0)
 
 
 def verify_import(service, request):
@@ -76,6 +135,7 @@ def verify_import(service, request):
                       expected_matched=0, expected_missing=0, evidence_pageable=0,
                       evidence_filtered=0, active_uncontested=0)
         anomalies = []
+        sources = set()
         started = time.monotonic()
         for index in range(offset, min(offset + size, len(refs))):
             if counts["checked"] and time.monotonic() - started >= 2:
@@ -109,6 +169,7 @@ def verify_import(service, request):
             else:
                 counts["expected_missing"] += 1
             reading = entry_budget(entry, entry["body"])
+            sources.update(row["source_id"] for row in evidence_rows(entry["meta"]))
             counts["evidence_pageable"] += reading["evidence_pageable"]
             counts["evidence_filtered"] += reading["evidence_filtered"]
             if reading["evidence_filtered"]:
@@ -121,6 +182,7 @@ def verify_import(service, request):
                 anomalies.append(dict(line=line, reasons=reasons))
             counts["checked"] += 1
         following = offset + counts["checked"]
+        counts["distinct_pageable_sources_on_page"] = len(sources)
         indexed = state["index_content_generation"] == state["content_generation"]
         incomplete = bool(state["snapshot"]["incomplete"])
         return dict(state="review_required" if anomalies or not indexed or incomplete else "verified",

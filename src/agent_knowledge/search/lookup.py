@@ -158,22 +158,29 @@ def rank(segments,allowed,request,limit=3):
     return out
 
 
+def search_scope(service, state):
+    """Build the same candidate scope for lookup and receipt checks under the caller's lock."""
+    service._profile(state)
+    require(not state["snapshot"]["incomplete"], "unavailable")
+    allowed = {(eid, rev) for eid, heads in state["heads"].items() for rev in heads
+               if not routed_revision(state, eid, rev) and service._visible(state, state["entries"][(eid, rev)])}
+    return [service._segment(s["ref"]) for s in state["segments"]], allowed
+
+
 def lookup(service,request,limit=3,*,experimental=False):
     request=parse(canonical(request))
     with service.store.locked():
         state=service._state()
-        service._profile(state)
-        require(not state['snapshot']['incomplete'],'unavailable')
-        allowed={(eid,rev) for eid,heads in state['heads'].items() for rev in heads
-                 if not routed_revision(state,eid,rev) and service._visible(state,state['entries'][(eid,rev)])}
-        segments=[service._segment(s['ref']) for s in state['segments']]
+        segments,allowed=search_scope(service,state)
         hits=(experimental_rank if experimental else rank)(segments,allowed,request,limit)
         for item in hits:
             entry=state['entries'][(item['id'],item['revision'])]
             control=service._overlay(state,entry)
-            item.update(title=entry['meta']['title'],lifecycle=control['lifecycle'],
-                        disputed=bool(control.get('disputes')),has_conditions=bool(
-                        entry['meta'].get('preconditions') or entry['meta'].get('excluded_conditions')))
+            meta=entry['meta']
+            item.update(title=meta['title'],lifecycle=control['lifecycle'],
+                        kind=meta.get('kind'),verification=meta.get('verification'),
+                        disputed=bool(control.get('disputes') or meta.get('dispute_refs')),
+                        has_conditions=bool(meta.get('preconditions') or meta.get('excluded_conditions')))
         complete=state['index_content_generation']==state['content_generation']
         return dict(state='incomplete' if not complete else 'review' if hits else 'no_candidate',
                     reference_only=True,filtered=bool(request['must']),matches=hits)

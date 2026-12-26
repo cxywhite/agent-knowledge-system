@@ -2,6 +2,10 @@
 
 ## Multiple entry points for one source
 
+Check the fixed entry point's `capabilities` first. When `original_document_binding` is `unsupported` or absent, the owner can preview and import prepared rows, reconcile the receipt and verify it. The installed reader can retrieve the resulting cards and approved evidence summaries. Original document preparation, private binding and page delivery require an authorized local adapter. Stop at the card if that adapter is unavailable. Never supply a path to the reader or load checkout code into the installed program.
+
+For a paper and its accompanying implementation, use separate source IDs. Pin the paper edition and page or section in one manifest and the repository revision and file location in the other. Link an existing summary to the reviewed cards by ID. Preserve the prior binding when an edition changes and verify each new digest before serving text.
+
 The local owner selects a UTF-8 text or Markdown file they have permission to read and reviews its title, description, and section boundaries. Keep the full text in the original project. Create one `reference` record per distinct question. Put alternative phrasings in `question_aliases` and terms in `tags`. Start with the overview and frequently used sections. Add entries as new questions reveal gaps.
 
 This example uses only synthetic data. It uses the project's `src` import path in a trusted local program.

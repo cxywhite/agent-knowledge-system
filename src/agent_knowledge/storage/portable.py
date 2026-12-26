@@ -16,6 +16,7 @@ import uuid
 
 from agent_knowledge.storage.safeio import (KBError, canonical, check_local, digest, new_root,
                      read_bytes, safe_path, write_new)
+from agent_knowledge.storage.store import DEFAULT_BYTE_LIMIT, DEFAULT_FILE_LIMIT, MAX_BATCH
 
 FORMAT_VERSION = 1
 MIGRATION_VERSION = 1
@@ -25,6 +26,11 @@ MAX_FILE_BYTES = 16 * 1024 * 1024
 MAX_MANIFEST_BYTES = 8 * 1024 * 1024
 MAX_ENTRIES = 2000
 MAX_DEPTH = 16
+# Each recovery stage adds exactly one bounded metadata file. Tree exports
+# and legacy input retain their independent, smaller limits.
+STORE_LIMITS = (DEFAULT_FILE_LIMIT, DEFAULT_BYTE_LIMIT)
+PACKAGE_LIMITS = (DEFAULT_FILE_LIMIT + 1, DEFAULT_BYTE_LIMIT + MAX_FILE_BYTES)
+RESTORE_LIMITS = (DEFAULT_FILE_LIMIT + 2, DEFAULT_BYTE_LIMIT + 2 * MAX_FILE_BYTES)
 _SHA = re.compile(r"[0-9a-f]{64}\Z")
 _INITIAL = {"identity.json", "policy.json", "ready.json", "writer.lock"}
 _ZERO = "0" * 64
@@ -113,20 +119,22 @@ def _record(path, data):
     return {"path": path, "size": len(data), "sha256": digest(data)}
 
 
-def _budget(files):
-    if len(files) > MAX_FILES or sum(len(data) for data in files.values()) > MAX_BYTES:
+def _budget(files, limits=(MAX_FILES, MAX_BYTES)):
+    count, size = limits
+    if len(files) > count or sum(len(data) for data in files.values()) > size:
         raise KBError("size_limit")
     if any(len(data) > MAX_FILE_BYTES for data in files.values()):
         raise KBError("size_limit")
 
 
-def _collect(root, *, lock_bytes=None, allowed=None, allowed_dirs=None):
+def _collect(root, *, limits=STORE_LIMITS, lock_bytes=None, allowed=None, allowed_dirs=None):
     """Enumerate with limits before reading; never follow source links.
 
     A Windows byte-range lock prevents rereading writer.lock via a second handle.
     Its immutable one-byte initialization is checked before/after holding the lock.
     """
     root = check_local(Path(root))
+    count, size = limits
     files, pending, nodes, total = {}, [""], 0, 0
     while pending:
         prefix = pending.pop()
@@ -134,7 +142,7 @@ def _collect(root, *, lock_bytes=None, allowed=None, allowed_dirs=None):
         with os.scandir(directory) as children:
             for child in children:
                 nodes += 1
-                if nodes > MAX_FILES * 3:
+                if nodes > count * 3:
                     raise KBError("size_limit")
                 relative = prefix + "/" + child.name if prefix else child.name
                 path = _path(root, relative)
@@ -148,10 +156,10 @@ def _collect(root, *, lock_bytes=None, allowed=None, allowed_dirs=None):
                     raise KBError("unsafe_path")
                 if allowed is not None and not allowed(relative):
                     _fail("unrecognized store file")
-                if len(files) >= MAX_FILES or info.st_size > MAX_FILE_BYTES:
+                if len(files) >= count or info.st_size > MAX_FILE_BYTES:
                     raise KBError("size_limit")
                 total += info.st_size
-                if total > MAX_BYTES:
+                if total > size:
                     raise KBError("size_limit")
                 if lock_bytes is not None and relative == "writer.lock":
                     data = lock_bytes
@@ -161,7 +169,7 @@ def _collect(root, *, lock_bytes=None, allowed=None, allowed_dirs=None):
                     data = read_bytes(root, relative, MAX_FILE_BYTES)
                 files[relative] = data
     _paths(root, files)
-    _budget(files)
+    _budget(files, limits)
     return files
 
 
@@ -179,11 +187,13 @@ def _publish(target, files, manifest):
     parent = check_local(target.parent)
     _paths(parent, files)
     manifest_data = _encoded(manifest)
-    if len(manifest_data) > MAX_MANIFEST_BYTES:
+    recovery = manifest["type"] == "recovery"
+    if not recovery and len(manifest_data) > MAX_MANIFEST_BYTES:
         raise KBError("size_limit")
     if "manifest.json" in files:
         _fail()
-    _budget({**files, "manifest.json": manifest_data})
+    _budget({**files, "manifest.json": manifest_data},
+            PACKAGE_LIMITS if recovery else (MAX_FILES, MAX_BYTES))
     _output_paths(target, [*files, "manifest.json"])
     root = new_root(target)
     for path, data in sorted(files.items()):
@@ -228,8 +238,10 @@ def migrate_v2(source: Path, namespace: str) -> dict:
     index = _json(index_data)
     _schema2(index)
     rows = index.get("entries")
-    if not isinstance(rows, list) or len(rows) > MAX_ENTRIES:
+    if not isinstance(rows, list):
         _fail("bounded entries list required")
+    if len(rows) > MAX_BATCH:
+        raise KBError("batch_limit", f"migration accepts at most {MAX_BATCH} entries")
     names, old_ids, pairs = ["INDEX.json"], set(), []
     for row in rows:
         if not isinstance(row, dict):
@@ -247,7 +259,8 @@ def migrate_v2(source: Path, namespace: str) -> dict:
         names.extend([body_path, metadata_path])
         pairs.append((old_id, row, body_path, metadata_path))
     _paths(source, names)
-    files, entries, mapping = {"INDEX.json": index_data}, [], {}
+    files, entries = {"INDEX.json": index_data}, []
+    mapping = {old: str(uuid.uuid5(repository, old)) for old in sorted(old_ids)}
     for old_id, row, body_path, metadata_path in sorted(pairs):
         body_data = read_bytes(source, body_path, MAX_FILE_BYTES)
         metadata_data = read_bytes(source, metadata_path, MAX_FILE_BYTES)
@@ -264,8 +277,7 @@ def migrate_v2(source: Path, namespace: str) -> dict:
             body = body_data.decode("utf-8")
         except UnicodeError:
             _fail("invalid Markdown encoding")
-        new_id = str(uuid.uuid5(repository, old_id))
-        mapping[old_id] = new_id
+        new_id = mapping[old_id]
         kind = legacy.get("kind", legacy.get("type", "experience"))
         state = legacy.get("status", "proposed")
         verification = legacy.get("verification", state)
@@ -288,6 +300,12 @@ def migrate_v2(source: Path, namespace: str) -> dict:
         for key in ("excluded_conditions", "evidence_refs", "project_ids", "tags", "question_aliases",
                     "platforms", "related_ids", "replacement_ids"):
             meta.setdefault(key, [])
+        for field in ("related_ids", "replacement_ids"):
+            refs = meta[field]
+            if not isinstance(refs, list) or not all(isinstance(ref, str) for ref in refs):
+                raise KBError("invalid_relation")
+            # External UUIDs must already resolve in the authorized destination.
+            meta[field] = [mapping.get(ref, ref) for ref in refs]
         provenance = {"id": old_id, "metadata": legacy, "index_entry": row,
                       "body_path": body_path, "metadata_path": metadata_path,
                       "body_sha256": digest(body_data), "metadata_sha256": digest(metadata_data),
@@ -502,12 +520,12 @@ def export_recovery(source: Path, target: Path, *, context=None) -> dict:
     source, target = _disjoint(source, target)
     # Preflight bounds and names before Store.snapshot enumerates committed files.
     layout = {"objects", "commits", "manifests"}
-    baseline = _collect(source, allowed=_store_path, allowed_dirs=layout)
-    if baseline.get("writer.lock") != b"0":
+    lock_bytes = _collect(source, allowed=_store_path, allowed_dirs=layout).get("writer.lock")
+    if lock_bytes != b"0":
         _fail("invalid lock initialization")
     store = Store(source)
     with store.locked():
-        files = _collect(source, lock_bytes=baseline["writer.lock"], allowed=_store_path, allowed_dirs=layout)
+        files = _collect(source, lock_bytes=lock_bytes, allowed=_store_path, allowed_dirs=layout)
         snapshot = store.snapshot()
         checked = _checkpoint(files)
         # Recheck current authority under the SAME lock as the exported snapshot.
@@ -529,10 +547,9 @@ def export_recovery(source: Path, target: Path, *, context=None) -> dict:
                     "files": [_record("store/" + path, data) for path, data in sorted(files.items())]}
         root = _publish(target, {"store/" + path: data for path, data in files.items()}, manifest)
         # Detect non-cooperating source writers while retaining the partial package.
-        after = _collect(source, lock_bytes=baseline["writer.lock"], allowed=_store_path, allowed_dirs=layout)
-        if after != files:
+        if _collect(source, lock_bytes=lock_bytes, allowed=_store_path, allowed_dirs=layout) != files:
             _fail("snapshot source changed")
-    if read_bytes(source, "writer.lock", 2) != baseline["writer.lock"]:
+    if read_bytes(source, "writer.lock", 2) != lock_bytes:
         _fail("lock initialization changed")
     verified = verify_recovery(root)
     return {**verified, "target": str(root)}
@@ -540,7 +557,7 @@ def export_recovery(source: Path, target: Path, *, context=None) -> dict:
 
 def _verified_package(package):
     package = check_local(Path(package))
-    raw = read_bytes(package, "manifest.json", MAX_MANIFEST_BYTES)
+    raw = read_bytes(package, "manifest.json", MAX_FILE_BYTES)
     manifest = _json(raw)
     fields = {"format", "type", "backup_type", "storage_id", "checkpoint", "activation",
               "historical_permissions", "required", "files"}
@@ -551,10 +568,10 @@ def _verified_package(package):
             or manifest.get("historical_permissions") != "evidence_only"):
         _fail("unsupported recovery manifest")
     rows, required = manifest["files"], manifest["required"]
-    if (not isinstance(rows, list) or len(rows) > MAX_FILES - 1
-            or not isinstance(required, list) or len(required) > MAX_FILES):
+    if (not isinstance(rows, list) or len(rows) > DEFAULT_FILE_LIMIT
+            or not isinstance(required, list) or len(required) > DEFAULT_FILE_LIMIT):
         raise KBError("size_limit")
-    records, total = {}, len(raw)
+    records, total = {}, 0
     for row in rows:
         if (not isinstance(row, dict) or set(row) != {"path", "size", "sha256"}
                 or not isinstance(row["path"], str) or not row["path"].startswith("store/")
@@ -566,7 +583,7 @@ def _verified_package(package):
             _fail("duplicate recovery file")
         records[row["path"]] = row
         total += row["size"]
-        if total > MAX_BYTES:
+        if total > DEFAULT_BYTE_LIMIT:
             raise KBError("size_limit")
     _paths(package, records)
     _paths(package, required)
@@ -575,7 +592,7 @@ def _verified_package(package):
     expected = set(records) | {"manifest.json"}
     directories = {"/".join(path.split("/")[:end]) for path in expected
                    for end in range(1, len(path.split("/")))}
-    files = _collect(package, allowed=lambda path: path in expected, allowed_dirs=directories)
+    files = _collect(package, limits=PACKAGE_LIMITS, allowed=lambda path: path in expected, allowed_dirs=directories)
     if set(files) != expected or files["manifest.json"] != raw:
         _fail("recovery inventory mismatch")
     for path, row in records.items():
@@ -608,11 +625,11 @@ def restore_recovery(package: Path, target: Path) -> dict:
               "checkpoint": manifest["checkpoint"], "manifest_digest": digest(files["manifest.json"])}
     output["quarantine/restore.json"] = _encoded(notice)
     _output_paths(target, output)
-    _budget(output)
+    _budget(output, RESTORE_LIMITS)
     root = new_root(target)
     for path, data in sorted(output.items()):
         write_new(root, path, data)
-    restored = _collect(root)
+    restored = _collect(root, limits=RESTORE_LIMITS)
     if restored != output:
         _fail("quarantine readback mismatch")
     return {**notice, "target": str(root), "quarantine": str(root / "quarantine"), "verified": True}

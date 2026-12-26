@@ -12,7 +12,7 @@ Start with `version`, `capabilities`, and `schema` on the fixed entry point to c
 python -I -X utf8 -B kb.py --root demo-store diagnose
 ~~~
 
-Reader queries open the existing `writer.lock` with a read-only handle and acquire the same exclusive lock as writers. The reader's `health` command checks actual read-only access.
+Reader queries, owner `status`, import previews and receipt checks open the existing `writer.lock` read-only. Readers may share the lock. A writer needs exclusive access. The reader's `health` command checks actual read-only access. Use the same absolute store path used at initialization. A different spelling with `..` can fail the storage identity check.
 
 The owner's `diagnose` command runs in maintenance mode and requires read/write access to the lock file. It reuses the status check to verify identity, locking, visibility, and the index without creating a lock file. On success, `lock` is `acquired`. Check reader access independently if maintenance access is denied.
 
@@ -29,6 +29,10 @@ The owner's `diagnose` command runs in maintenance mode and requires read/write 
 `revise` replaces the complete body and metadata for one record. It does not inherit omitted fields from the previous revision. Before submitting, use the current `id` and `revision` from `selected` or `read`, copy the fields that still apply, and prepare a local diff of the complete proposed request.
 
 For full metadata, an authorized local maintainer can use the checkout command `kb.py --root demo-store read ID --revision REVISION` and inspect `result.entries[].meta`. A fixed reader's `read` is a bounded projection, not this maintenance response. If the assigned installed entry point lacks full-record access, hand the revision to its authorized maintainer; do not switch roles or fill missing fields from guesses.
+
+For a body-only correction, check the installed owner's `schema revise-body`. Pass one JSON object with `id`, `base_revision`, `change_id`, `candidate_revision` and the complete replacement `body` to `manage.py revise --body-only`. Review `body_changed`, `metadata_preserved` and the read budget before sending the same object to `manage.py revise --body-only --apply`. Reconcile with `status revise CHANGE_ID CANDIDATE_REVISION`.
+
+This mode keeps the existing private scope and complete metadata. It requires the single active, undisputed head and rechecks it under the write lock. If the correction changes a claim, its conditions or its evidentiary support, review the full metadata and use the regular revision workflow.
 
 Review the diff in this order.
 
@@ -52,6 +56,14 @@ Interpret `not_acknowledged` as an outcome that still needs local investigation 
 
 Read-only access still enforces mutual exclusion between readers and writers. Never create a substitute lock, broaden permissions, or bypass locking to read data during a commit.
 
+## Migrate and recover an isolated store
+
+`migrate-v2` accepts at most 1,000 records in one atomic batch. Larger indexes return `batch_limit` before the tool opens the body files. Use a stable namespace and change ID. The importer maps legacy IDs before resolving `related_ids` and `replacement_ids`, so both directions of an internal link can be imported together. Other targets must be visible UUIDs in the destination. The original metadata remains in the legacy provenance. The existing size, scope and self-reference checks still apply.
+
+`export-recovery` supports up to 30,000 store files and 256 MiB of store content, matching the default store limits. The package has a separate slot of up to 16 MiB for the manifest. Restoration reserves another slot of up to 16 MiB for the quarantine notice. A custom store with larger limits needs a separate capacity review. Check free space and use a fresh, short local path for each target. The tools retain the inventory in memory.
+
+Use `verify-recovery` to check the inventory and checkpoint. `restore-recovery` writes to a new quarantine directory and checks the copied bytes. Activation requires a separate trust decision. Keep the original store and backup.
+
 ## Read a record and its evidence
 
 ~~~console
@@ -66,7 +78,7 @@ Replace `ID` and `REVISION` with the full values from the same verified candidat
 
 Receipts for new `submit` and `import-jsonl` operations include `reading`. For each line, it lists `required_bytes`, `excess_bytes`, `limit`, and `mode` for a full read. The byte count covers UTF-8 JSON including the trailing newline. The preflight and final record timestamps may differ slightly. Use the final receipt.
 
-`selected` returns at most 4096 bytes. On `budget_blocked`, it exits with code `2` and returns no truncated body.
+`selected` returns at most 4096 bytes. On `budget_blocked`, it exits with code `2` and returns the ID, revision, character count and a title and summary preview. Check the two truncation flags. For pageable bodies the response also gives the starting `offset`. Check applicability on the actual pages before using the record.
 
 1. If `mode` is `selected-page`, start at character offset `0`. Continue only with the previous page's `next_offset` until it is `null`.
 2. Verify the ID, revision, offset, and applicability conditions on every page. Concatenate the `body` segments in order and check the length against `total_chars`. The `complete` flag is `true` only when the current response contains the entire body.
@@ -87,6 +99,45 @@ Older records keep their summaries private by default. Set `agent_visible` to `t
 Start `evidence` at page `1` and follow `next_page` until it is `null`. Each page contains at most one segment. Use `ordinal` and `summary_offset` to reassemble long summaries. The `summary_last` flag marks the final segment of that summary.
 
 Responses contain only identifiers, summaries, an optional valid `sha256`, and pagination details. The command never reads external sources. If no references are authorized, the first page returns an empty array.
+
+## Review a batch before writing
+
+The preview checks the trimmed, case-folded title together with the trimmed, case-sensitive body against other rows and visible current heads. It reports `near_duplicate_check=not_performed`. Review possible paraphrases separately.
+
+For PowerShell 7, set `$store` to the initialized walkthrough store and `$inputFile` to the absolute path of the reviewed UTF-8 file. The checkout opens it in binary mode.
+
+~~~powershell
+$preview = python -I -X utf8 -B kb.py --root $store import-jsonl --input $inputFile --change-id guide | ConvertFrom-Json
+if ($LASTEXITCODE -or $preview.result.state -ne 'preview') { throw 'Check the original request' }
+$preview.result | Select-Object count,request_digest,reading
+~~~
+
+After review, add `--reviewed $preview.result.request_digest --apply` to the Python command. The optional pin covers the ordered, parsed records including metadata, evidence and batch identifiers. Equivalent JSON formatting produces the same digest. A mismatch stops before writing and requires a fresh preview. Existing unpinned calls still work.
+
+The installed owner accepts stdin only. With `$owner` bound to the authorized absolute path of `manage.py`, the following PowerShell 7 preview sends the original bytes without text pipeline conversion.
+
+~~~powershell
+$start = [Diagnostics.ProcessStartInfo]::new('python')
+$start.UseShellExecute = $false
+$start.CreateNoWindow = $true
+$start.RedirectStandardInput = $true
+$start.RedirectStandardOutput = $true
+foreach ($arg in @('-I','-X','utf8','-B',$owner,'import-jsonl','--change-id','guide')) {
+    $start.ArgumentList.Add($arg)
+}
+$bytes = [IO.File]::ReadAllBytes($inputFile)
+$process = [Diagnostics.Process]::Start($start)
+try {
+    $process.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
+    $process.StandardInput.Close()
+    $preview = $process.StandardOutput.ReadToEnd() | ConvertFrom-Json
+    $process.WaitForExit()
+    if ($process.ExitCode -or !$preview.ok) { throw 'Check the preview error' }
+    $preview.result | Select-Object count,request_digest
+} finally {
+    $process.Dispose()
+}
+~~~
 
 ## Import a batch of new records
 

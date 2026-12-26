@@ -1,6 +1,6 @@
 """Query-free capability preflight for a trusted local reader binding.
 
-Readers open the existing lock read-only and retain the same exclusive lock.
+Readers share a read-only lock on the same byte range that writers lock exclusively.
 Actual capability is reported after acquiring that lock on the current store. This probe neither repairs storage nor grants access. A successful
 probe is a point-in-time check; normal reads must still acquire the lock and
 check the current policy. Store construction failures use the same safe result.
