@@ -98,7 +98,7 @@ def main():
 def check_installations(reader, owner, store):
     """Inspect each actual role from its pinned installed artifact."""
     programs = [
-        (reader / "personal.py", "reader", {"lookup", "read", "selected-page", "evidence", "focus", "health"}),
+        (reader / "personal.py", "reader", {"lookup", "read", "selected-page", "evidence", "focus", "health", "neighbors"}),
         (owner / "personal.py", "reader", {"lookup", "read", "selected-page", "evidence", "health"}),
         (owner / "manage.py", "owner", {"submit", "revise", "import-jsonl", "verify-import", "status", "diagnose", "index"}),
         (reader / "feedback.py", "feedback", {"record", "summary"}),
@@ -119,6 +119,12 @@ def check_installations(reader, owner, store):
         assert caps["state"] == "capabilities" and caps["role"] == role
         assert caps["profile"] == view["profile"]
         assert set(caps["commands"]) == commands | static
+        if "neighbors" in commands:
+            assert "agent_knowledge/search/neighbors.py" in release["modules"]
+            assert set(view["features"]) == commands
+            assert caps["commands"]["neighbors"]["argv"] == ["neighbors", "<ID>", "<REVISION>"]
+            assert caps["commands"]["neighbors"]["input"] == {"channel": "none"}
+        assert ("neighbors" in caps["schemas"]) == ("neighbors" in commands)
         assert caps["runtime_access"] == "not_checked"
         if role == "reader":
             assert not {"submit", "revise", "verify-import"} & set(caps["schemas"])

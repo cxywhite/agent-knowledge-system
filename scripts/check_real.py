@@ -78,6 +78,8 @@ def main():
     rows = [row for row in eligible if row["idx"] != longest["idx"]][:59] + [longest]
     assert len(rows) == 60
     target = check_local(args.output.absolute(), must_exist=False)
+    # Keep parent traversals out of immutable launcher path bindings.
+    target = check_local(target.resolve(), must_exist=False)
     if target.resolve().is_relative_to(ROOT):
         raise SystemExit("Validation output must be outside the source repository")
     out = new_root(target)

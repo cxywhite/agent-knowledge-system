@@ -21,7 +21,7 @@ _PREFIX = "urn:agent-knowledge:cli:"
 _STATIC = ("version", "capabilities", "schema")
 _BUSINESS = {
     "basic-reader": ("lookup", "read", "selected-page", "evidence", "health"),
-    "trial-reader": ("lookup", "read", "selected-page", "evidence", "health", "focus"),
+    "trial-reader": ("lookup", "read", "selected-page", "evidence", "health", "focus", "neighbors"),
     "owner": ("submit", "revise", "import-jsonl", "verify-import", "status", "diagnose", "index"),
     "feedback": ("record", "summary"),
 }
@@ -99,7 +99,7 @@ def _commands(profile):
     for name in _BUSINESS[profile] + _STATIC:
         argv = [] if name == "lookup" else [name]
         input_info = {"channel": "none"}
-        if name in ("read", "focus", "selected-page", "evidence") and profile.endswith("reader"):
+        if name in ("read", "focus", "neighbors", "selected-page", "evidence") and profile.endswith("reader"):
             argv += ["<ID>", "<REVISION>"]
             if name in ("selected-page", "evidence"):
                 argv += ["<OFFSET>" if name == "selected-page" else "<PAGE>"]
@@ -176,6 +176,10 @@ def _reader_page(name, profile):
     args = [name, _UUID, _SHA]
     checks = ["UUID is canonical lowercase; revision is a lowercase SHA-256 digest.",
               "The business reader rechecks authorization, current revision, lifecycle and disputes."]
+    if name == "neighbors":
+        checks += ["Returns up to five same-scope, one-hop references with id, revision and via.",
+                   "An unavailable seed or incomplete snapshot yields unavailable. Use read to review each reference."]
+        return _command(_args(*args), checks=checks, errors=errors)
     errors.update(review_required="review_current_revision", budget_blocked="use_returned_reading_mode")
     if name == "selected-page":
         args += [{"type": "string", "pattern": "^(0|[1-9][0-9]{0,5})$"}]
@@ -544,7 +548,7 @@ def describe(argv, profile, release, package_sha256) -> dict | None:
                      audit_schema="knowledge-revision-description/1")
         if profile == "trial-reader":
             value.update(role="reader", profile=profile, automatic_models=False,
-                         features=["lookup", "read", "selected-page", "evidence", "focus", "health"])
+                         features=["lookup", "read", "selected-page", "evidence", "focus", "health", "neighbors"])
     elif command == "capabilities":
         value = dict(_base("capabilities", profile), commands=_commands(profile), schemas=_names(profile),
                      budgets={"static_response_utf8_bytes": _LIMIT,

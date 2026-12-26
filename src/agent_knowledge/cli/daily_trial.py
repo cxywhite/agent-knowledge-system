@@ -76,9 +76,21 @@ def _focus(root, entry, revision):
 def reader(root, args, release):
     if args == ["version"]:
         return dict(state="ready", release=release, role="reader", automatic_models=False,
-                    features=["lookup", "read", "selected-page", "evidence", "focus", "health"])
+                    features=["lookup", "read", "selected-page", "evidence", "focus", "health", "neighbors"])
     if len(args) == 3 and args[0] == "focus":
         result = _focus(root, *args[1:])
+    elif len(args) == 3 and args[0] == "neighbors":
+        from agent_knowledge.records.service import Service
+        from agent_knowledge.search.neighbors import neighbors
+        from agent_knowledge.storage.store import Store
+
+        entry, revision = valid_id(args[1]), sha(args[2])
+        try:
+            result = neighbors(Service(Store(root, read_only=True)), entry, revision)
+        except KBError as exc:
+            if exc.code in {"lock_access_denied", "lock_unavailable", "writer_busy"}:
+                return dict(state=exc.code)
+            return dict(state="unavailable")
     else:
         result = json.loads(_reader(root, args))
     if not args and result["state"] in ("review", "no_candidate"):

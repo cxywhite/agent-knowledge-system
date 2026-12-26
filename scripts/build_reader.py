@@ -72,7 +72,9 @@ def build(src, target, manifest):
     from agent_knowledge.storage.safeio import canonical, check_local, digest, new_root, write_new
 
     src = check_local(src)
-    target = Path(target).absolute()
+    # Validate the original components before normalizing a possible '..'.
+    requested = check_local(Path(target), must_exist=False)
+    target = check_local(requested.resolve(), must_exist=False)
     if (not re.fullmatch(r"local-daily-v[1-9][0-9]{0,5}", target.name)
             or type(manifest) is not dict or not {"agent_knowledge/cli/daily_trial.py", "agent_knowledge/cli/catalog.py"} <= manifest.keys()):
         raise ValueError("invalid_release")
