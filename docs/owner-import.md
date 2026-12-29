@@ -91,6 +91,32 @@ Read-only access still enforces mutual exclusion between readers and writers. Ne
 
 `migrate-v2` accepts at most 1,000 records in one atomic batch. Larger indexes return `batch_limit` before the tool opens the body files. Use a stable namespace and change ID. The importer maps legacy IDs before resolving `related_ids` and `replacement_ids`, so both directions of an internal link can be imported together. Other targets must be visible UUIDs in the destination. The original metadata remains in the legacy provenance. The existing size, scope and self-reference checks still apply.
 
+Migration is an explicit owner maintenance operation through the project `kb.py`
+entry. It is not exposed by the restricted daily owner. Use `capabilities` and
+`migrate-v2 --help` on the assigned version. Preview the complete conversion and
+its destination checks before committing:
+
+~~~text
+python -I -X utf8 -B kb.py --root STORE migrate-v2 SOURCE --namespace NAMESPACE --project PROJECT --change-id CHANGE_ID --preview
+python -I -X utf8 -B kb.py --root STORE migrate-v2 SOURCE --namespace NAMESPACE --project PROJECT --change-id CHANGE_ID --reviewed REQUEST_DIGEST
+~~~
+
+Replace the placeholders with the authorized paths and stable identifiers. Check
+`state=preview`, `count`, `mapping`, `source_digest` and `request_digest`. The
+read-only preview runs the same metadata, scope and relation checks as submission;
+it creates no receipt or index. Capacity is checked on commit, and permissions and
+relations are rechecked against the then-current destination. The review digest
+binds the converted requests, including IDs, body and legacy provenance. A changed
+payload requires a new review. `--preview` and `--reviewed` cannot be combined.
+
+For compatibility, omitting both options still commits. After an uncertain result,
+query `status --operation migrate --change-id CHANGE_ID --candidate-revision 1`
+through the same project entry, then use `verify-import` with `operation=migrate`.
+Do not issue a second migration to discover whether the first committed. A preview
+using an already acknowledged unchanged operation returns its existing receipt.
+Preserve the original source and confirm the returned mapping through native
+record reads; external and missing targets must not be silently discarded.
+
 `export-recovery` supports up to 30,000 store files and 256 MiB of store content, matching the default store limits. The package has a separate slot of up to 16 MiB for the manifest. Restoration reserves another slot of up to 16 MiB for the quarantine notice. A custom store with larger limits needs a separate capacity review. Check free space and use a fresh, short local path for each target. The tools retain the inventory in memory.
 
 Use `verify-recovery` to check the inventory and checkpoint. `restore-recovery` writes to a new quarantine directory and checks the copied bytes. Activation requires a separate trust decision. Keep the original store and backup.

@@ -232,10 +232,11 @@ class Service:
         return self.submit_batch([request], auto_index=auto_index)
 
     def submit_batch(self, requests, auto_index=True, *, owner_import=False, preview=False,
-                     with_budget=False, reviewed=None, body_only=False, owner_edit=False):
-        if (owner_import or body_only or owner_edit) and self.context.caller != self.store.initial_policy["owner"]:
+                     with_budget=False, reviewed=None, body_only=False, owner_edit=False,
+                     owner_migration=False):
+        if (owner_import or body_only or owner_edit or owner_migration) and self.context.caller != self.store.initial_policy["owner"]:
             raise KBError("unavailable")
-        if preview and not (owner_import or body_only or owner_edit):
+        if preview and not (owner_import or body_only or owner_edit or owner_migration):
             raise KBError("invalid_batch")
         if not isinstance(requests, list) or not 1 <= len(requests) <= MAX_BATCH:
             raise KBError("invalid_batch")
@@ -249,6 +250,8 @@ class Service:
                 raise KBError("unknown_request_field")
         first = requests[0]
         operation = first.get("operation", "submit")
+        if owner_migration and (owner_import or body_only or owner_edit or operation != "migrate"):
+            raise KBError("invalid_request")
         if owner_edit:
             required = {"change_id", "candidate_revision", "id", "base_revision", "body", "meta",
                         "space", "project", "edit_generation"}
@@ -266,12 +269,12 @@ class Service:
         space = logical_name(first.get("space", "personal"))
         key = self._key(operation, space, first.get("change_id"), first.get("candidate_revision"))
         request_digest = digest(canonical(requests))
-        if reviewed is not None and (not (owner_import or owner_edit) or preview or reviewed != request_digest):
+        if reviewed is not None and (not (owner_import or owner_edit or owner_migration) or preview or reviewed != request_digest):
             raise KBError("review_digest_mismatch")
         with self.store.locked():
             state = self._state()
             profile = self._profile(state, "write")
-            if owner_edit and state["policy"].get("owner") != self.context.caller:
+            if (owner_edit or owner_migration) and state["policy"].get("owner") != self.context.caller:
                 raise KBError("unavailable")
             if space not in profile["spaces"]:
                 raise KBError("unavailable")
@@ -402,6 +405,10 @@ class Service:
             if body_only:
                 result.update(base_revision=first["base_revision"], metadata_preserved=True,
                               body_changed=bool(entries))
+            if owner_migration:
+                result.update(request_digest=request_digest, digest_version="canonical-json-sha256-v1",
+                              max_batch=MAX_BATCH, validation="metadata_scope_and_relations",
+                              capacity="checked_on_commit")
             if owner_edit:
                 changed = sorted(k for k in set(parent["meta"]) | set(meta)
                                  if (k in parent["meta"]) != (k in meta) or parent["meta"].get(k) != meta.get(k))

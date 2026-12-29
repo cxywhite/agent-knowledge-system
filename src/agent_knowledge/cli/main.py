@@ -8,7 +8,7 @@ import sys
 
 
 from agent_knowledge.storage.safeio import KBError, canonical, check_local
-from agent_knowledge.storage.store import DEFAULT_BYTE_LIMIT, DEFAULT_FILE_LIMIT, Store
+from agent_knowledge.storage.store import DEFAULT_BYTE_LIMIT, DEFAULT_FILE_LIMIT, MAX_BATCH, Store
 from agent_knowledge.records.service import Service
 
 
@@ -91,6 +91,8 @@ def parser():
     migrate = commands.add_parser("migrate-v2")
     migrate.add_argument("source", type=Path); migrate.add_argument("--namespace", required=True)
     migrate.add_argument("--project", required=True); migrate.add_argument("--change-id", required=True)
+    migrate.add_argument("--preview", action="store_true", help="Validate the full migration without writing")
+    migrate.add_argument("--reviewed", help="Bind a commit to the converted request digest from --preview")
     for command in ("export-tree", "export-recovery"):
         commands.add_parser(command).add_argument("target", type=Path)
     commands.add_parser("verify-recovery").add_argument("package", type=Path)
@@ -115,6 +117,8 @@ def dispatch(args):
                 "relations": "reviewed-split-merge", "review_adapter": "trusted-in-process-only",
                 "maintenance": "explicit-bounded-local-index-tick", "backup_receipts": "same-host-copy",
                 "owner_edit": "paged-preparation-and-reviewed-generation-pinned-revision",
+                "migration": {"max_batch": MAX_BATCH, "preview": "read-only", "review_binding": "converted-request-digest",
+                              "entry": "migrate-v2", "default": "commit", "capacity": "checked_on_commit"},
                 "shared_backend": "offline-guard-model-only"}
     if args.command in {"verify-recovery", "restore-recovery", "simulate"}:
         if args.command == "simulate":
@@ -131,6 +135,7 @@ def dispatch(args):
         from agent_knowledge.search.health import reader_health
         return reader_health(args.root.absolute())
     read_only = (args.command in {"verify-import", "status", "edit-prepare"}
+                 or (args.command == "migrate-v2" and getattr(args, "preview", False))
                  or (args.command == "import-jsonl" and not args.apply)
                  or (args.command == "revise" and getattr(args, "edit", False) and not args.apply))
     service = Service(Store(args.root, read_only=read_only))
@@ -203,6 +208,8 @@ def dispatch(args):
     if args.command == "assess":
         return service.assess(**load_input(args.input))
     if args.command == "migrate-v2":
+        if args.preview and args.reviewed is not None:
+            raise KBError("invalid_arguments")
         from agent_knowledge.storage.portable import migrate_v2
         migrated = migrate_v2(args.source, args.namespace)
         requests = []
@@ -215,7 +222,7 @@ def dispatch(args):
                              "id": entry["id"], "body": entry["body"], "meta": meta})
         if not requests:
             return {"state": "empty_source", "source_digest": migrated["source_digest"]}
-        result = service.submit_batch(requests)
+        result = service.submit_batch(requests, owner_migration=True, preview=args.preview, reviewed=args.reviewed)
         result["source_digest"] = migrated["source_digest"]
         result["mapping"] = migrated["mapping"]
         return result
