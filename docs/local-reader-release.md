@@ -18,6 +18,8 @@ Use the [packager](../scripts/build_reader.py) function `build(src, target, mani
 
 For feature fixes and optimizations, complete [independent Codex user acceptance](independent-codex-acceptance.md) on the frozen candidate in isolation before making it the default. A fresh ordinary session receives the real task, authorized inputs and normal usage guide without development history. Preserve its first-attempt results; the developer fixes reported problems and obtains independent feedback on the revised package. If this run is blocked or unavailable, user acceptance remains pending.
 
+Apply the [role permissions and readiness checks](acceptance-permissions.md) before issuing the task. Record the actual client tools, reader/owner scope, isolated bindings and verified enforcement; a new session or configuration file alone does not establish isolation. Keep test-user permissions separate from activation authority.
+
 Verify the version, permissions, operation from different working directories, changes in candidates, full and paged reads, queries with no matches, rejected feedback, and duplicate receipts.
 
 For each new algorithm, record gains and regressions on the same questions. Keep features with known quality regressions experimental or available only for comparisons on request. Retain the stable version if you find incorrect decisions, unauthorized access, or incompatible data formats.

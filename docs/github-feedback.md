@@ -71,6 +71,11 @@ activation evidence. A passing developer script or code review cannot substitute
 for actual task completion in a fresh ordinary Codex session. Missing or blocked
 independent feedback leaves user acceptance pending; do not close on that basis.
 
+Include the [permission and evidence review](acceptance-permissions.md) in that
+decision. Verify native outputs against the frozen criteria and retain blocked
+runs and assisted follow-ups. A tester's completion message does not authorize
+closure or replace independent readback of the deployed version and Issue state.
+
 `schema` provides `close_template`: a new operation ID, the Issue number, its body
 SHA-256 from `read`, and a redacted resolution summary (at most 2,400 characters).
 Include the source revision, actual verification, and activation evidence.

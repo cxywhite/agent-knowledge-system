@@ -12,6 +12,13 @@ script assertions alone do not establish that an ordinary user can finish a task
 | Developer session | Implement the change, run regression checks, freeze a candidate package, prepare authorized inputs and the task brief, then diagnose reported failures. |
 | Independent Codex session | Start without the development conversation; use the normal installed entry, capabilities, schema and user guide to complete the real task; report results and obstacles. Do not modify the implementation. |
 
+Assign the [role permissions and readiness checks](acceptance-permissions.md)
+before issuing the task. The acceptance maintainer fixes the candidate, tool scope
+and isolated data bindings; the independent user receives only the reader or
+owner capabilities needed for that task. Record effective enforcement separately
+from context independence. A role label or proposed client configuration alone
+does not establish an enforced boundary.
+
 Use a new ordinary Codex conversation with its own context and the permissions
 appropriate to the user role being tested. Do not pass the developer conversation,
 patch, internal diagnosis, regression assertions, answer key or a tailored sequence
@@ -37,6 +44,10 @@ Before the independent run, retain a local task brief containing:
   writes. Never use the personal production store as a test fixture.
 - Applicable project rules, safety boundaries and recovery instructions,
   including querying an unknown write by its original operation ID.
+
+Keep the private control plan and expected results outside the tester's view.
+Retain the [readiness record](acceptance-permissions.md#readiness-record), including
+actual tool permissions, resource limits and responsibility for each artifact.
 
 Give the tester a task, not the developer's regression script as an answer.
 The tester should discover the relevant commands from normal documentation and
@@ -68,11 +79,16 @@ The tester returns an explicit, task-scoped report:
 | Field | Required evidence |
 | --- | --- |
 | Session and version | A local run label, independent context, actual client/model if available, source commit and package digest. Do not publish session identifiers. |
+| Permissions | Tested reader/owner role, authorized scope, actual tools and enforcement, remaining unverified boundaries and any maintainer intervention. |
 | Task and input | Frozen goal and criteria, real-data provenance, authorized scope and input digest. |
 | Actual use | Native commands/actions attempted, relevant returned states, outputs and operation receipts. Record only authorized task material. |
 | Outcome | Completed, failed or blocked; which user-visible criteria were met, and which remain unverified. An exit code alone is insufficient. |
 | Friction and help | First-attempt problems, retries, documentation gaps, developer assistance and workarounds, kept separate. |
 | Cost and boundaries | Observed elapsed time, steps and measured token usage when available; mark missing metrics and untested boundaries explicitly. |
+
+The evidence reviewer checks the report against the native outputs, receipts and
+frozen criteria. Preserve all issued tasks and distinguish prepared cases, blocked
+runs, assisted follow-ups and independently completed tasks in aggregate results.
 
 Do not scrape historical conversations or export raw chats, credentials, private
 records or machine bindings. Retain authorized observations and a redacted report
