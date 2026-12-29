@@ -11,11 +11,20 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 
 _ENTRY = '''"""Immutable local trial entry. All roles, paths and hashes are fixed."""
+import sys
+_timings = None
+if @ROLE@ == "reader" and sys.argv[1:] == ["lookup-timing"]:
+    from time import perf_counter_ns
+    _timings = [("start", perf_counter_ns())]
 import hashlib
 import json
 from pathlib import Path
 import stat
-import sys
+
+
+def mark(stage):
+    if _timings is not None:
+        _timings.append((stage, perf_counter_ns()))
 
 
 def guard(path):
@@ -37,9 +46,11 @@ def launch():
     guard(entry)
     if entry != Path(@ENTRY@):
         raise ValueError()
+    mark("launcher_setup")
     package = entry.parent / "daily.zip"
     if guard(package).st_size != @SIZE@ or hashlib.sha256(package.read_bytes()).hexdigest() != @SHA@:
         raise ValueError()
+    mark("package_verify")
     sys.path.insert(0, str(package))
     from agent_knowledge.cli.catalog import describe
     if not Path(sys.modules[describe.__module__].__file__).is_relative_to(package):
@@ -48,14 +59,17 @@ def launch():
     if info is not None:
         print(json.dumps(info, ensure_ascii=True, separators=(",", ":")))
         return 0 if info["state"] in ("ready", "capabilities", "schema") else 2
+    mark("catalog_load")
     root = @ROOT@
     st = guard(root)
     if not root.is_dir() or (st.st_dev, st.st_ino) != @BINDING@:
         raise ValueError()
+    mark("root_binding")
     from agent_knowledge.cli.daily_trial import main
     if not Path(sys.modules[main.__module__].__file__).is_relative_to(package):
         raise ValueError()
-    return main(root, @ROLE@, sys.argv[1:], @RELEASE@)
+    mark("reader_load")
+    return main(root, @ROLE@, sys.argv[1:], @RELEASE@, timings=_timings)
 
 
 if __name__ == "__main__":

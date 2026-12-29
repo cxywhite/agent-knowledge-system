@@ -98,7 +98,7 @@ def main():
 def check_installations(reader, owner, store):
     """Inspect each actual role from its pinned installed artifact."""
     programs = [
-        (reader / "personal.py", "reader", {"lookup", "read", "selected-page", "evidence", "focus", "health", "neighbors"}),
+        (reader / "personal.py", "reader", {"lookup", "read", "selected-page", "evidence", "focus", "health", "neighbors", "lookup-timing"}),
         (owner / "personal.py", "reader", {"lookup", "read", "selected-page", "evidence", "health"}),
         (owner / "manage.py", "owner", {"submit", "revise", "edit-prepare", "import-jsonl", "verify-import", "status", "diagnose", "index"}),
         (reader / "feedback.py", "feedback", {"record", "summary"}),

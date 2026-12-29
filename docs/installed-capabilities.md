@@ -10,6 +10,7 @@ Start with the fixed entry point specified in the current guide.
 | `capabilities` | Commands, budgets, and input methods available to this role |
 | `schema COMMAND` | Machine-readable input format and invocation template for one command |
 | `health` | Runtime checks for read access to the current store, available only through the reader entry point |
+| `lookup-timing` | Opt-in phase timings for the normal lookup, when listed by the assigned reader; uses the same query JSON on stdin |
 
 The first three commands verify the entry point and immutable package before returning static information. They never access the personal store, lock file, or feedback directory, create files, or use the network. The installed package may differ from the current source tree. Use the values returned by the installed entry point. Static responses set `runtime_access` to `not_checked`. File permissions remain unchecked.
 
@@ -22,6 +23,38 @@ Select a command from the capability list returned by `capabilities`. Request it
 For `lookup`, invoke the installed entry point with no command-line arguments and supply JSON on standard input. The command name is a descriptive label. Do not infer extra arguments from it. Use the field descriptions to construct the input. The parser still checks current permissions, revisions, relationships, duplicate records, and semantic constraints.
 
 ## Troubleshooting
+
+For a slow lookup, check whether the assigned reader lists `lookup-timing`, then
+read its schema. This command performs the same native lookup and returns timings,
+the result state, candidate count and a digest of the ordinary response before
+optional trial identifiers. It returns no query text, titles, bodies, account IDs
+or paths, writes no diagnostic log and starts no model or network service. Use the
+normal lookup to obtain candidates. A `measured` response is an observation;
+`lookup_state` and the exit code still determine whether the lookup succeeded.
+
+`stages` contains sequential, nonoverlapping `perf_counter_ns` intervals in
+nanoseconds. Their sum is `measured_total`; do not add that total again. The fixed
+reader launcher measures setup, package verification, catalog loading, store
+binding and reader loading. The native query then measures input and query
+validation, store opening, lock acquisition, snapshot validation, authorization,
+index reading, ranking, candidate projection, lock release and response encoding.
+`lock_acquire` includes the lock path/identity checks, handle opening and actual
+lock wait. `snapshot_validation` starts after acquisition. These are separate
+intervals, so snapshot work is not reported as lock waiting.
+
+The final `diagnostic_summary` interval includes hashing and summarizing the
+ordinary response. On a failed lookup it also includes error unwinding after the
+last completed checkpoint; missing stages were not observed to complete.
+Interpreter startup before the launcher's timer, diagnostic serialization and
+stdout delivery are excluded. Measure process creation through response receipt
+externally for end-to-end cost. Compare normal and diagnostic invocations on the
+same authorized, isolated real-data store, retain per-run values and report
+instrumentation overhead and cache conditions separately. The command is disabled
+unless explicitly invoked; it does not change ranking or bypass store checks.
+
+Timing observations do not establish a speedup or explain another machine's
+latency. Preserve failed samples, use the original operation ID after uncertain
+writes, and retain the same role and entry point after a refusal.
 
 | Symptom | Action |
 | --- | --- |

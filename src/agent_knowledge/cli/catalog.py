@@ -21,7 +21,7 @@ _PREFIX = "urn:agent-knowledge:cli:"
 _STATIC = ("version", "capabilities", "schema")
 _BUSINESS = {
     "basic-reader": ("lookup", "read", "selected-page", "evidence", "health"),
-    "trial-reader": ("lookup", "read", "selected-page", "evidence", "health", "focus", "neighbors"),
+    "trial-reader": ("lookup", "read", "selected-page", "evidence", "health", "focus", "neighbors", "lookup-timing"),
     "owner": ("submit", "revise", "edit-prepare", "import-jsonl", "verify-import", "status", "diagnose", "index"),
     "feedback": ("record", "summary"),
 }
@@ -107,7 +107,7 @@ def _commands(profile):
             argv += ["<NAME>"]
         if name == "import-jsonl":
             argv += ["--change-id", "<CHANGE_ID>"]
-        maximum = {"lookup": 2048, "focus": 2048, "submit": 2097152,
+        maximum = {"lookup": 2048, "lookup-timing": 2048, "focus": 2048, "submit": 2097152,
                    "revise": 2097152, "import-jsonl": 2097152,
                    "verify-import": 16384, "edit-prepare": 16384, "record": 768}.get(name)
         if maximum is not None:
@@ -147,7 +147,7 @@ def _reader_page(name, profile):
               "lock_access_denied": "owner_check_access", "lock_unavailable": "owner_check_lock"}
     if profile == "trial-reader":
         errors["invalid_request"] = "read_command_schema"
-    if name in ("lookup", "focus"):
+    if name in ("lookup", "focus", "lookup-timing"):
         payload = _query()
         checks = [
             "UTF-8 bytes include BOM and whitespace; duplicate JSON fields are rejected.",
@@ -157,6 +157,12 @@ def _reader_page(name, profile):
         ]
         errors.update(invalid_query="read_command_schema", incomplete="owner_check_index")
         argv = _args()
+        if name == "lookup-timing":
+            argv = _args(name)
+            checks += ["Opt-in observation of the same native lookup; no persistent diagnostics or models.",
+                       "Returns sequential nanosecond intervals and the normal result digest before trial identifiers.",
+                       "lock_acquire includes lock setup and waiting; snapshot_validation runs while held.",
+                       "Interpreter startup, final diagnostic serialization and stdout delivery are excluded."]
         if name == "focus":
             payload["properties"]["need"] = dict(
                 _array({"type": "string", "minLength": 1, "maxLength": 40}, 4, 1),
@@ -494,6 +500,7 @@ def _schema_page(profile, name):
         page["invocation"] = _commands(profile)[name]
         templates = {
             "lookup": {"q": "<QUESTION>"},
+            "lookup-timing": {"q": "<QUESTION>"},
             "focus": {"q": "<ORIGINAL_QUESTION>", "need": ["<TERM>"]},
             "submit": {"change_id": "<CHANGE_ID>", "candidate_revision": "<CANDIDATE_REVISION>",
                        "body": "<AUTHORIZED_BODY>", "meta": {"title": "<TITLE>", "summary": "<SUMMARY>"}},
@@ -578,7 +585,7 @@ def describe(argv, profile, release, package_sha256) -> dict | None:
                      audit_schema="knowledge-revision-description/1")
         if profile == "trial-reader":
             value.update(role="reader", profile=profile, automatic_models=False,
-                         features=["lookup", "read", "selected-page", "evidence", "focus", "health", "neighbors"])
+                         features=["lookup", "read", "selected-page", "evidence", "focus", "health", "neighbors", "lookup-timing"])
     elif command == "capabilities":
         value = dict(_base("capabilities", profile), commands=_commands(profile), schemas=_names(profile),
                      budgets={"static_response_utf8_bytes": _LIMIT,

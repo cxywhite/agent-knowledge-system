@@ -73,10 +73,13 @@ def _focus(root, entry, revision):
                 next_title_hint=hint, requires_context=True)
 
 
-def reader(root, args, release):
+def reader(root, args, release, timings=None):
     if args == ["version"]:
         return dict(state="ready", release=release, role="reader", automatic_models=False,
-                    features=["lookup", "read", "selected-page", "evidence", "focus", "health", "neighbors"])
+                    features=["lookup", "read", "selected-page", "evidence", "focus", "health", "neighbors", "lookup-timing"])
+    if args == ["lookup-timing"]:
+        from agent_knowledge.metrics.lookup_timing import measure_lookup
+        return measure_lookup(root, sys.stdin.buffer.read(2049), timings)
     if len(args) == 3 and args[0] == "focus":
         result = _focus(root, *args[1:])
     elif len(args) == 3 and args[0] == "neighbors":
@@ -158,10 +161,10 @@ def feedback(folder, args, release):
     return dict(state="recorded", release=release, trial_id=event)
 
 
-def main(root, role, argv, release):
+def main(root, role, argv, release, timings=None):
     try:
         if role == "reader":
-            result = reader(root, argv, release)
+            result = reader(root, argv, release, timings)
         elif role == "feedback":
             result = feedback(root, argv, release)
         else:
@@ -171,5 +174,8 @@ def main(root, role, argv, release):
     except (ValueError, TypeError, KBError, UnicodeError, RecursionError):
         wire = b'{"state":"invalid_request"}\n'
     sys.stdout.buffer.write(wire)
-    return 0 if json.loads(wire)["state"] in ("ready", "review", "no_candidate",
+    measured = json.loads(wire)
+    if measured["state"] == "measured":
+        return 0 if measured["lookup_state"] in ("review", "no_candidate") else 2
+    return 0 if measured["state"] in ("ready", "review", "no_candidate",
                                              "summary", "recorded") else 2

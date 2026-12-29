@@ -5,6 +5,7 @@ from agent_knowledge.storage.store import Store
 from agent_knowledge.search.lookup import lookup,parse
 from agent_knowledge.search.brief import read
 from agent_knowledge.search.pages import LIMIT, body_page, budget, evidence_page, projection, size
+from agent_knowledge.metrics.lookup_timing import checkpoint
 
 
 def selected(service,entry_id,revision,*,page=None,bounded=False):
@@ -36,12 +37,14 @@ def selected(service,entry_id,revision,*,page=None,bounded=False):
     return body_page(full, page[1])
 
 
-def run(raw,selection=None,*,root,page=None):
+def run(raw,selection=None,*,root,page=None,timings=None):
     try:
         if selection is None:
             q=parse(raw)
+        checkpoint(timings, "query_parse")
         s=Service(Store(root, read_only=True))
-        result=lookup(s,q) if selection is None else selected(s,*selection,page=page,bounded=True)
+        checkpoint(timings, "store_open")
+        result=lookup(s,q,timings=timings) if selection is None else selected(s,*selection,page=page,bounded=True)
         data=canonical(result)+b'\n'
         if selection is None and len(data) > LIMIT:
             # Shorten display text only. Preserve order, IDs and review state for every hit.
@@ -52,6 +55,7 @@ def run(raw,selection=None,*,root,page=None):
                 data = canonical(result) + b"\n"
                 if len(data) <= LIMIT:
                     break
+        checkpoint(timings, "response_encoding")
         if len(data)<=LIMIT:
             return data
         return b'{"state":"budget_blocked"}\n'

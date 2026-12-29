@@ -6,6 +6,7 @@ from agent_knowledge.storage.safeio import KBError,canonical
 from agent_knowledge.search.index import _normalize,_terms,_check_version,required_keys,query_segments
 from agent_knowledge.structure.projection import routed_revision
 from agent_knowledge.usage.contract import require
+from agent_knowledge.metrics.lookup_timing import checkpoint
 
 WEIGHT={'title':3.5,'aliases':2.8,'summary':1.8,'tags':2.2,'body':1.0}
 
@@ -158,21 +159,28 @@ def rank(segments,allowed,request,limit=3):
     return out
 
 
-def search_scope(service, state):
+def search_scope(service, state, *, timings=None):
     """Build the same candidate scope for lookup and receipt checks under the caller's lock."""
     service._profile(state)
     require(not state["snapshot"]["incomplete"], "unavailable")
     allowed = {(eid, rev) for eid, heads in state["heads"].items() for rev in heads
                if not routed_revision(state, eid, rev) and service._visible(state, state["entries"][(eid, rev)])}
-    return [service._segment(s["ref"]) for s in state["segments"]], allowed
+    checkpoint(timings, "authorization")
+    segments = [service._segment(s["ref"]) for s in state["segments"]]
+    checkpoint(timings, "index_read")
+    return segments, allowed
 
 
-def lookup(service,request,limit=3,*,experimental=False):
+def lookup(service,request,limit=3,*,experimental=False,timings=None):
     request=parse(canonical(request))
+    checkpoint(timings, "request_check")
     with service.store.locked():
+        checkpoint(timings, "lock_acquire")
         state=service._state()
-        segments,allowed=search_scope(service,state)
+        checkpoint(timings, "snapshot_validation")
+        segments,allowed=search_scope(service,state,timings=timings)
         hits=(experimental_rank if experimental else rank)(segments,allowed,request,limit)
+        checkpoint(timings, "ranking")
         for item in hits:
             entry=state['entries'][(item['id'],item['revision'])]
             control=service._overlay(state,entry)
@@ -182,5 +190,8 @@ def lookup(service,request,limit=3,*,experimental=False):
                         disputed=bool(control.get('disputes') or meta.get('dispute_refs')),
                         has_conditions=bool(meta.get('preconditions') or meta.get('excluded_conditions')))
         complete=state['index_content_generation']==state['content_generation']
-        return dict(state='incomplete' if not complete else 'review' if hits else 'no_candidate',
+        result=dict(state='incomplete' if not complete else 'review' if hits else 'no_candidate',
                     reference_only=True,filtered=bool(request['must']),matches=hits)
+        checkpoint(timings, "candidate_projection")
+    checkpoint(timings, "lock_release")
+    return result
