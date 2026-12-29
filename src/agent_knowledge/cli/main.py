@@ -49,6 +49,7 @@ def parser():
     commands.add_parser("reader-health", help="Query-free reader capability preflight")
     verify = commands.add_parser("verify-import", help="Owner receipt readback; bounded JSON on stdin")
     verify.add_argument("--probe", action="store_true", help="Check target ranks on one verified generation")
+    commands.add_parser("edit-prepare", help="Owner-only complete editing document; paged JSON on stdin")
     batch = commands.add_parser("import-jsonl", help="Preview one local batch unless --apply is given")
     batch.add_argument("--input", type=Path)
     batch.add_argument("--change-id", required=True)
@@ -61,7 +62,12 @@ def parser():
     status.add_argument("--change-id"); status.add_argument("--candidate-revision", default="1")
     status.add_argument("--operation", default="submit", choices=["submit", "revise", "migrate", "feedback"])
     for command in ("submit", "revise", "feedback", "assess"):
-        commands.add_parser(command).add_argument("--input", type=Path, help="JSON file, or UTF-8 JSON on stdin")
+        record = commands.add_parser(command)
+        record.add_argument("--input", type=Path, help="JSON file, or UTF-8 JSON on stdin")
+        if command == "revise":
+            record.add_argument("--edit", action="store_true", help="Preview a generation-pinned owner edit")
+            record.add_argument("--reviewed", help="Require the matching owner edit preview digest")
+            record.add_argument("--apply", action="store_true")
     search = commands.add_parser("search"); search.add_argument("query")
     search.add_argument("--limit", type=int, default=5); search.add_argument("--project")
     search.add_argument("--only-project", action="store_true")
@@ -108,6 +114,7 @@ def dispatch(args):
                 "sharing": "offline-simulation-only", "recovery": "new-location-quarantine", "persistent_transport": "stdio",
                 "relations": "reviewed-split-merge", "review_adapter": "trusted-in-process-only",
                 "maintenance": "explicit-bounded-local-index-tick", "backup_receipts": "same-host-copy",
+                "owner_edit": "paged-preparation-and-reviewed-generation-pinned-revision",
                 "shared_backend": "offline-guard-model-only"}
     if args.command in {"verify-recovery", "restore-recovery", "simulate"}:
         if args.command == "simulate":
@@ -123,8 +130,13 @@ def dispatch(args):
     if args.command == "reader-health":
         from agent_knowledge.search.health import reader_health
         return reader_health(args.root.absolute())
-    read_only = args.command in {"verify-import", "status"} or (args.command == "import-jsonl" and not args.apply)
+    read_only = (args.command in {"verify-import", "status", "edit-prepare"}
+                 or (args.command == "import-jsonl" and not args.apply)
+                 or (args.command == "revise" and getattr(args, "edit", False) and not args.apply))
     service = Service(Store(args.root, read_only=read_only))
+    if args.command == "edit-prepare":
+        from agent_knowledge.records.edit import prepare, read_request
+        return prepare(service, read_request(sys.stdin.buffer))
     if args.command == "verify-import":
         from agent_knowledge.records.receipt_verify import probe_import, read_request, verify_import
         return (probe_import if args.probe else verify_import)(service, read_request(sys.stdin.buffer))
@@ -140,6 +152,14 @@ def dispatch(args):
     if args.command == "status":
         return service.status(args.change_id, args.candidate_revision, args.operation)
     if args.command in {"submit", "revise"}:
+        if args.command == "revise" and getattr(args, "edit", False):
+            # Use the same bounded, duplicate-key rejecting parser as the fixed owner.
+            from agent_knowledge.cli.daily import _submit
+            if args.input is not None or (args.reviewed is not None and not args.apply):
+                raise KBError("invalid_arguments")
+            return _submit(args.root, "revise", owner_edit=True, preview=not args.apply, reviewed=args.reviewed)
+        if args.command == "revise" and (getattr(args, "reviewed", None) is not None or getattr(args, "apply", False)):
+            raise KBError("invalid_arguments")
         data = load_input(args.input)
         if not isinstance(data, dict):
             raise KBError("invalid_request")

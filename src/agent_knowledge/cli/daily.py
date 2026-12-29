@@ -35,7 +35,7 @@ def _reader(root, argv):
     return run(b"", (valid_id(entry), sha(revision)), root=root, page=page)
 
 
-def _submit(root, command, *, body_only=False, preview=False):
+def _submit(root, command, *, body_only=False, preview=False, owner_edit=False, reviewed=None):
     raw = sys.stdin.buffer.read(MAX_BYTES + 1)
     require(len(raw) <= MAX_BYTES, "size_limit")
     try:
@@ -54,12 +54,20 @@ def _submit(root, command, *, body_only=False, preview=False):
     for revision in parents:
         sha(revision)
     return Service(Store(root, read_only=preview)).submit_batch(
-        [data], with_budget=command == "submit" or body_only, body_only=body_only, preview=preview)
+        [data], with_budget=command == "submit" or body_only or owner_edit,
+        body_only=body_only, preview=preview, owner_edit=owner_edit, reviewed=reviewed)
 
 
 def _owner(root, argv):
     args = Namespace(root=root, input=None, operation="submit", change_id=None, candidate_revision="1")
     match argv:
+        case ["edit-prepare"]:
+            from agent_knowledge.records.edit import prepare, read_request
+            return prepare(Service(Store(root, read_only=True)), read_request(sys.stdin.buffer))
+        case ["revise", "--edit"]:
+            return _submit(root, "revise", owner_edit=True, preview=True)
+        case ["revise", "--edit", "--reviewed", reviewed, "--apply"]:
+            return _submit(root, "revise", owner_edit=True, reviewed=sha(reviewed))
         case ["verify-import"]:
             from agent_knowledge.records.receipt_verify import read_request, verify_import
             return verify_import(Service(Store(root, read_only=True)), read_request(sys.stdin.buffer))

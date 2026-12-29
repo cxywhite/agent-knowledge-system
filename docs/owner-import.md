@@ -28,11 +28,11 @@ The owner's `diagnose` command runs in maintenance mode and requires read/write 
 
 `revise` replaces the complete body and metadata for one record. It does not inherit omitted fields from the previous revision. Before submitting, use the current `id` and `revision` from `selected` or `read`, copy the fields that still apply, and prepare a local diff of the complete proposed request.
 
-For full metadata, an authorized local maintainer can use the checkout command `kb.py --root demo-store read ID --revision REVISION` and inspect `result.entries[].meta`. A fixed reader's `read` is a bounded projection, not this maintenance response. If the assigned installed entry point lacks full-record access, hand the revision to its authorized maintainer; do not switch roles or fill missing fields from guesses.
+For full metadata, use the authorized installed owner's `edit-prepare` workflow below. A fixed reader's `read` is a bounded projection, not an editing document. The checkout command `kb.py --root demo-store read ID --revision REVISION` also returns `result.entries[].meta` to an authorized maintainer. If an older assigned owner lacks editing support, request an authorized upgrade; do not switch roles or fill missing fields from guesses.
 
 For a body-only correction, check the installed owner's `schema revise-body`. Pass one JSON object with `id`, `base_revision`, `change_id`, `candidate_revision` and the complete replacement `body` to `manage.py revise --body-only`. Review `body_changed`, `metadata_preserved` and the read budget before sending the same object to `manage.py revise --body-only --apply`. Reconcile with `status revise CHANGE_ID CANDIDATE_REVISION`.
 
-This mode keeps the existing private scope and complete metadata. It requires the single active, undisputed head and rechecks it under the write lock. If the correction changes a claim, its conditions or its evidentiary support, review the full metadata and use the regular revision workflow.
+This mode keeps the existing private scope and complete metadata. It requires the single active, undisputed head and rechecks it under the write lock. If the correction changes a claim, its conditions or its evidentiary support, review the full metadata and use the reviewed editing workflow below.
 
 Review the diff in this order.
 
@@ -43,6 +43,37 @@ Review the diff in this order.
 5. The `base_revision` is the current revision you just read.
 
 The service records created, body-updated, metadata-updated or combined changes in the audit metadata. The audit is a record of what was submitted. It does not replace the owner's review of whether the new evidence is sufficient.
+
+### Update metadata with a complete editing document
+
+For an authorized correction to facts, conditions, summary or evidence, use the
+installed owner's `schema edit-prepare` and `schema revise-edit`.
+
+1. Send `id`, `base_revision` and `offset: 0` on stdin to `manage.py edit-prepare`.
+   Follow every `next_offset`, supplying the returned `generation`. Check the ID,
+   base revision, generation and `document_sha256` on every page. Join the `text`
+   fragments, verify their UTF-8 SHA-256, then parse the complete JSON document.
+2. The document contains the full body and metadata, original private project and
+   space, and `edit_generation`. Retain unmodified fields and existing sources.
+   Add a new `change_id` and `candidate_revision`, then make the authorized edits.
+   These owner-only contents remain local and are not a sharing package.
+3. Send that object to `manage.py revise --edit`. Review `body_changed`,
+   `changed_metadata_fields`, the read budget and the exact proposed input.
+   This preview has no store writes. It returns a `request_digest` covering the
+   complete input, including the base revision, generation and operation IDs.
+4. Send the same object to `manage.py revise --edit --reviewed SHA256 --apply`.
+   Read back the resulting revision and its metadata, not only the body digest.
+   The generic `kb.py --root STORE` entry supports the same commands with stdin.
+
+Preparation and preview use a read-only lock while requiring the owner's write
+authorization. Every page and apply checks the current record, lifecycle,
+disputes, visibility, dependencies and generation. Even an unrelated committed
+change invalidates a pending edit; prepare and review again rather than updating
+the generation by hand. Scope changes require a separate maintenance workflow.
+Previous revisions remain available. After an uncertain apply, query
+`status revise CHANGE_ID CANDIDATE_REVISION`; do not create a new ID to retry.
+Ordinary reader entries do not expose either editing command. Legacy `revise`
+and `revise --body-only` retain their existing behavior.
 
 ## Recover an interrupted owner operation
 

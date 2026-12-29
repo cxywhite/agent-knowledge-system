@@ -100,7 +100,7 @@ def check_installations(reader, owner, store):
     programs = [
         (reader / "personal.py", "reader", {"lookup", "read", "selected-page", "evidence", "focus", "health", "neighbors"}),
         (owner / "personal.py", "reader", {"lookup", "read", "selected-page", "evidence", "health"}),
-        (owner / "manage.py", "owner", {"submit", "revise", "import-jsonl", "verify-import", "status", "diagnose", "index"}),
+        (owner / "manage.py", "owner", {"submit", "revise", "edit-prepare", "import-jsonl", "verify-import", "status", "diagnose", "index"}),
         (reader / "feedback.py", "feedback", {"record", "summary"}),
     ]
     observations = []

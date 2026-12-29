@@ -22,13 +22,13 @@ _STATIC = ("version", "capabilities", "schema")
 _BUSINESS = {
     "basic-reader": ("lookup", "read", "selected-page", "evidence", "health"),
     "trial-reader": ("lookup", "read", "selected-page", "evidence", "health", "focus", "neighbors"),
-    "owner": ("submit", "revise", "import-jsonl", "verify-import", "status", "diagnose", "index"),
+    "owner": ("submit", "revise", "edit-prepare", "import-jsonl", "verify-import", "status", "diagnose", "index"),
     "feedback": ("record", "summary"),
 }
 _OWNER_PAGES = (
     "metadata", "evidence", "actor", "conditions", "extensions",
     "metadata-lists", "metadata-details", "import-row", "import-evidence",
-    "expected-bodies", "revise-body", "probe-import",
+    "expected-bodies", "revise-body", "revise-edit", "probe-import",
 )
 _SHA = {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64}
 _UUID = {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"}
@@ -109,7 +109,7 @@ def _commands(profile):
             argv += ["--change-id", "<CHANGE_ID>"]
         maximum = {"lookup": 2048, "focus": 2048, "submit": 2097152,
                    "revise": 2097152, "import-jsonl": 2097152,
-                   "verify-import": 16384, "record": 768}.get(name)
+                   "verify-import": 16384, "edit-prepare": 16384, "record": 768}.get(name)
         if maximum is not None:
             input_info = {"channel": "stdin", "encoding": "utf-8-sig",
                           "format": "jsonl" if name == "import-jsonl" else "json",
@@ -119,6 +119,8 @@ def _commands(profile):
         result["status"]["lock_mode"] = "read_only"
         result["verify-import"].update(lock_mode="read_only", probe_schema="probe-import")
         result["revise"]["body_only_schema"] = "revise-body"
+        result["revise"]["reviewed_edit_schema"] = "revise-edit"
+        result["edit-prepare"].update(lock_mode="read_only", response_bytes=4096)
         result["status"]["argv_variants"] = [
             ["status"], ["status", "<submit|revise>", "<CHANGE_ID>", "<CANDIDATE_REVISION>"]]
         base = result["import-jsonl"]["argv"]
@@ -213,6 +215,33 @@ def _record_request(operation):
 
 
 def _owner_page(name):
+    if name == "edit-prepare":
+        return _command(_args(name), _object({"id": _UUID, "base_revision": _SHA,
+                        "offset": {"type": "integer", "minimum": 0}, "generation": _SHA},
+                        ("id", "base_revision")), checks=[
+            "Owner-only current, active, undisputed private record; full metadata stays local.",
+            "Start at offset 0. Continue with next_offset and the returned generation.",
+            "Check document_sha256 and identity on every page; join text before parsing JSON.",
+            "Changed generation, permissions, head or hidden dependencies stop preparation."
+        ], errors={"stale_base_revision": "review_current_revision", "generation_changed": "prepare_again",
+                   "review_required": "review_current_record", "unavailable": "owner_check_authorization"})
+    if name == "revise-edit":
+        fields = {"change_id": _REQUEST_ID, "candidate_revision": _REQUEST_ID,
+                  "id": _UUID, "base_revision": _SHA, "edit_generation": _SHA,
+                  "space": _LOGICAL, "project": _LOGICAL, "body": _text(500000, True),
+                  "meta": _ref("metadata"), "actor_claim": _ref("actor"), "operation": {"const": "revise"}}
+        return _command({"anyOf": [_args("revise", "--edit"),
+                        _args("revise", "--edit", "--reviewed", _SHA, "--apply")]},
+                        _object(fields, ("change_id", "candidate_revision", "id", "base_revision",
+                                         "edit_generation", "space", "project", "body", "meta")),
+                        links=("metadata", "actor"), checks=[
+            "Use the complete edit-prepare document, retain unmodified metadata, add operation IDs.",
+            "Preview reports changed metadata fields and body_changed without writing.",
+            "Apply requires the preview request_digest, unchanged generation, head, scope and permissions.",
+            "History is retained; reconcile unknown outcomes using status revise with the original IDs."
+        ], errors={"review_digest_mismatch": "preview_again", "review_digest_required": "preview_again",
+                   "generation_changed": "prepare_again", "stale_base_revision": "review_current_revision",
+                   "review_required": "review_current_record", "unavailable": "owner_check_authorization"})
     if name == "revise-body":
         fields = {"change_id": _REQUEST_ID, "candidate_revision": _REQUEST_ID, "id": _UUID,
                   "base_revision": _SHA, "body": _text(500000, True), "actor_claim": _ref("actor"),
@@ -473,6 +502,7 @@ def _schema_page(profile, name):
                        "body": "<AUTHORIZED_BODY>", "meta": {"title": "<TITLE>", "summary": "<SUMMARY>"}},
             "import-jsonl": {"body": "<AUTHORIZED_BODY>", "meta": {"title": "<TITLE>", "summary": "<SUMMARY>"}},
             "verify-import": {"change_id": "<ORIGINAL_CHANGE_ID>"},
+            "edit-prepare": {"id": "<ID>", "base_revision": "<CURRENT_REVISION>", "offset": 0},
             "record": {"trial_id": "<RETURNED_TRIAL_ID>", "mode": "<ACTUAL_MODE>", "model": "<ACTUAL_MODEL>",
                        "client": "<ACTUAL_CLIENT>", "rating": "<ACTUAL_RATING>", "outcome": "<ACTUAL_OUTCOME>",
                        "issue": "<ACTUAL_ISSUE>", "suggest": "<ACTUAL_SUGGESTION>"},

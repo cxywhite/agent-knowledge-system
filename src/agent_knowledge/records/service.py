@@ -232,21 +232,31 @@ class Service:
         return self.submit_batch([request], auto_index=auto_index)
 
     def submit_batch(self, requests, auto_index=True, *, owner_import=False, preview=False,
-                     with_budget=False, reviewed=None, body_only=False):
-        if (owner_import or body_only) and self.context.caller != self.store.initial_policy["owner"]:
+                     with_budget=False, reviewed=None, body_only=False, owner_edit=False):
+        if (owner_import or body_only or owner_edit) and self.context.caller != self.store.initial_policy["owner"]:
             raise KBError("unavailable")
-        if preview and not (owner_import or body_only):
+        if preview and not (owner_import or body_only or owner_edit):
             raise KBError("invalid_batch")
         if not isinstance(requests, list) or not 1 <= len(requests) <= MAX_BATCH:
             raise KBError("invalid_batch")
         # A batch is one logical operation; per-item identifiers must agree.
         permitted = {"change_id", "candidate_revision", "id", "base_revision", "parent_revisions",
                      "body", "meta", "project", "space", "operation", "requested_share", "actor_claim"}
+        if owner_edit:
+            permitted.add("edit_generation")
         for request in requests:
             if not isinstance(request, dict) or set(request) - permitted:
                 raise KBError("unknown_request_field")
         first = requests[0]
         operation = first.get("operation", "submit")
+        if owner_edit:
+            required = {"change_id", "candidate_revision", "id", "base_revision", "body", "meta",
+                        "space", "project", "edit_generation"}
+            if (owner_import or body_only or len(requests) != 1 or operation != "revise"
+                    or not required <= set(first) or set(first) - required - {"operation", "actor_claim"}):
+                raise KBError("invalid_request")
+            if not preview and reviewed is None:
+                raise KBError("review_digest_required")
         if body_only and (owner_import or operation != "revise" or len(requests) != 1
                           or set(first) - {"operation", "change_id", "candidate_revision", "id",
                                            "base_revision", "body", "actor_claim"}):
@@ -256,11 +266,13 @@ class Service:
         space = logical_name(first.get("space", "personal"))
         key = self._key(operation, space, first.get("change_id"), first.get("candidate_revision"))
         request_digest = digest(canonical(requests))
-        if reviewed is not None and (not owner_import or preview or reviewed != request_digest):
+        if reviewed is not None and (not (owner_import or owner_edit) or preview or reviewed != request_digest):
             raise KBError("review_digest_mismatch")
         with self.store.locked():
             state = self._state()
             profile = self._profile(state, "write")
+            if owner_edit and state["policy"].get("owner") != self.context.caller:
+                raise KBError("unavailable")
             if space not in profile["spaces"]:
                 raise KBError("unavailable")
             for req in requests:
@@ -272,6 +284,13 @@ class Service:
             replay = self._replay(state, key, request_digest)
             if replay:
                 return self._enrich_ack(state, replay)
+            if owner_edit:
+                from agent_knowledge.records.edit import editable
+                if first["edit_generation"] is None:
+                    raise KBError("invalid_generation")
+                parent = editable(self, state, first["id"], first["base_revision"], first["edit_generation"])
+                if parent["scope"] != {"space": space, "visibility": "private", "project": first["project"]}:
+                    raise KBError("scope_change_requires_maintenance")
             if body_only:
                 eid = valid_id(first.get("id"))
                 base = first.get("base_revision")
@@ -361,7 +380,7 @@ class Service:
                 entry["revision"] = revision_for(entry)
                 if with_budget:
                     from agent_knowledge.search.pages import entry_budget
-                    reading.append(dict(line=i + 1, **entry_budget(entry, req["body"], owner_details=owner_import)))
+                    reading.append(dict(line=i + 1, **entry_budget(entry, req["body"], owner_details=owner_import or owner_edit)))
                 objects[f"body-{len(entries)}"] = entry.pop("body").encode("utf-8")
                 entries.append(entry)
                 outcomes.append({"id": entry_id, "revision": entry["revision"],
@@ -383,6 +402,13 @@ class Service:
             if body_only:
                 result.update(base_revision=first["base_revision"], metadata_preserved=True,
                               body_changed=bool(entries))
+            if owner_edit:
+                changed = sorted(k for k in set(parent["meta"]) | set(meta)
+                                 if (k in parent["meta"]) != (k in meta) or parent["meta"].get(k) != meta.get(k))
+                result.update(request_digest=request_digest, digest_version="canonical-json-sha256-v1",
+                              base_revision=first["base_revision"], edit_generation=first["edit_generation"],
+                              body_changed=parent["body"] != first["body"], changed_metadata_fields=changed,
+                              scope_preserved=True)
             if preview:
                 return {k: v for k, v in dict(result, state="preview", count=len(requests)).items()
                         if k not in ("entries", "shared_receipt", "backup_ack", "sharing", "requested_share")}
