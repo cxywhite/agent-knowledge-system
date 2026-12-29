@@ -22,6 +22,11 @@ Select a command from the capability list returned by `capabilities`. Request it
 
 For `lookup`, invoke the installed entry point with no command-line arguments and supply JSON on standard input. The command name is a descriptive label. Do not infer extra arguments from it. Use the field descriptions to construct the input. The parser still checks current permissions, revisions, relationships, duplicate records, and semantic constraints.
 
+On the fixed reader, the `selected` reading mode uses the `read ID REVISION`
+command. Use `selected-page ID REVISION OFFSET` for paged bodies and follow
+`next_offset` until null. A final page can still have `complete=false` because it
+contains only part of the body; verify the joined text against `total_chars`.
+
 ## Troubleshooting
 
 For a slow lookup, check whether the assigned reader lists `lookup-timing`, then
@@ -31,6 +36,13 @@ optional trial identifiers. It returns no query text, titles, bodies, account ID
 or paths, writes no diagnostic log and starts no model or network service. Use the
 normal lookup to obtain candidates. A `measured` response is an observation;
 `lookup_state` and the exit code still determine whether the lookup succeeded.
+
+To compare `normal_result_sha256`, remove both top-level `release` and `trial_id`
+from a copy of the ordinary response. Serialize it with
+`json.dumps(result, ensure_ascii=False, sort_keys=True, separators=(',', ':')) + '\n'`
+and encode as UTF-8. Both the digest and `normal_response_bytes` cover these exact
+bytes, including the final LF. This clarification follows an unaided reader's
+first comparison, which initially removed only `trial_id`.
 
 `stages` contains sequential, nonoverlapping `perf_counter_ns` intervals in
 nanoseconds. Their sum is `measured_total`; do not add that total again. The fixed

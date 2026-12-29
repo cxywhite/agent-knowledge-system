@@ -32,6 +32,10 @@ Each question links to the method and comparison tables. Select a chart to open 
 
 ### Reading and cost
 
+#### [Where does native lookup time go?](lookup-timing.md)
+
+Opt-in phase timing preserved results in six same-store comparisons and six independent user comparisons. An unaided ordinary Codex session imported five public records once and read back all eight bodies exactly. Timings expose loading and snapshot validation costs; uncontrolled caches and background load prevent a speedup claim. [Study and exact observations](lookup-timing.md)
+
 #### [Which passage should come next?](passages.md#compare-the-same-limits)
 
 [![Coverage gains and losses alongside the change in total body tokens for six WiCE comparisons.](../assets/experiments/passages.png)](../assets/experiments/passages.pdf)
