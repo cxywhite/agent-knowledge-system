@@ -555,7 +555,7 @@ def export_recovery(source: Path, target: Path, *, context=None) -> dict:
     return {**verified, "target": str(root)}
 
 
-def _verified_package(package):
+def _verified_package(package, *, quarantine=False):
     package = check_local(Path(package))
     raw = read_bytes(package, "manifest.json", MAX_FILE_BYTES)
     manifest = _json(raw)
@@ -590,15 +590,24 @@ def _verified_package(package):
     if not set(required).issubset(records):
         _fail("required manifest reference absent")
     expected = set(records) | {"manifest.json"}
+    if quarantine:
+        expected.add("restore.json")
     directories = {"/".join(path.split("/")[:end]) for path in expected
                    for end in range(1, len(path.split("/")))}
-    files = _collect(package, limits=PACKAGE_LIMITS, allowed=lambda path: path in expected, allowed_dirs=directories)
+    files = _collect(package, limits=RESTORE_LIMITS if quarantine else PACKAGE_LIMITS,
+                     allowed=lambda path: path in expected, allowed_dirs=directories)
     if set(files) != expected or files["manifest.json"] != raw:
         _fail("recovery inventory mismatch")
     for path, row in records.items():
         if _record(path, files[path]) != row:
             _fail("recovery file hash mismatch")
-    copied = {path[len("store/"):]: data for path, data in files.items() if path != "manifest.json"}
+    if quarantine:
+        notice = {"format": FORMAT_VERSION, "activation": "requires_current_trust",
+                  "historical_permissions": "evidence_only", "storage_id": manifest["storage_id"],
+                  "checkpoint": manifest["checkpoint"], "manifest_digest": digest(raw)}
+        if _json(files["restore.json"]) != notice:
+            _fail("restore notice mismatch")
+    copied = {path[len("store/"):]: data for path, data in files.items() if path.startswith("store/")}
     checkpoint = _checkpoint(copied)
     if (manifest["storage_id"] != checkpoint["storage_id"]
             or manifest["checkpoint"] != {key: checkpoint[key] for key in ("generation", "sequence", "incomplete")}
@@ -613,6 +622,17 @@ def verify_recovery(package: Path) -> dict:
     return {"verified": True, "backup_type": "same-host-copy", "storage_id": manifest["storage_id"],
             "checkpoint": manifest["checkpoint"], "file_count": len(files),
             "manifest_digest": digest(files["manifest.json"]), "activation": "requires_current_trust"}
+
+
+def verify_restored(target: Path) -> dict:
+    """Read the quarantined copy and its notice without loading active trust."""
+    target = check_local(Path(target))
+    manifest, files = _verified_package(target / "quarantine", quarantine=True)
+    return {"verified": True, "scope": "quarantined-copy", "backup_type": "same-host-copy",
+            "storage_id": manifest["storage_id"], "checkpoint": manifest["checkpoint"],
+            "file_count": len(files), "manifest_digest": digest(files["manifest.json"]),
+            "activation": "requires_current_trust", "historical_permissions": "evidence_only",
+            "activated": False, "writes": 0}
 
 
 def restore_recovery(package: Path, target: Path) -> dict:

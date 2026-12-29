@@ -121,6 +121,26 @@ record reads; external and missing targets must not be silently discarded.
 
 Use `verify-recovery` to check the inventory and checkpoint. `restore-recovery` writes to a new quarantine directory and checks the copied bytes. Activation requires a separate trust decision. Keep the original store and backup.
 
+After restoration, use `verify-restored TARGET` with the same new target passed
+to `restore-recovery`. It independently reads `TARGET/quarantine`, checks the
+manifest, copied store bytes, checkpoint and `restore.json` notice, and reports
+`scope=quarantined-copy`, `activated=false` and `writes=0`. It does not load the
+historical permissions as current trust and does not need `--root`.
+
+~~~text
+python -I -X utf8 -B kb.py verify-recovery PACKAGE
+python -I -X utf8 -B kb.py restore-recovery PACKAGE NEW_TARGET
+python -I -X utf8 -B kb.py verify-restored NEW_TARGET
+~~~
+
+The returned `quarantine` directory holds `manifest.json`, `restore.json` and a
+`store` subdirectory. Neither the target nor the quarantine wrapper is an active
+store root for `status` or `reader-health`. `verify-recovery` accepts an exported
+package; it rejects the extra restore notice in a quarantine copy. Keep that
+notice and use `verify-restored` instead of removing files or activating the copy
+to make verification succeed. These checks establish byte integrity only;
+activation remains a separate authorized trust decision.
+
 ## Read a record and its evidence
 
 ~~~console

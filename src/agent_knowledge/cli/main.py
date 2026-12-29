@@ -96,6 +96,7 @@ def parser():
     for command in ("export-tree", "export-recovery"):
         commands.add_parser(command).add_argument("target", type=Path)
     commands.add_parser("verify-recovery").add_argument("package", type=Path)
+    commands.add_parser("verify-restored").add_argument("target", type=Path)
     restore = commands.add_parser("restore-recovery")
     restore.add_argument("package", type=Path); restore.add_argument("target", type=Path)
     commands.add_parser("simulate").add_argument("target", type=Path)
@@ -114,17 +115,21 @@ def dispatch(args):
                 "capture": "explicit JSON requests only", "storage": "immutable-files",
                 "search": "Chinese/English inverted index", "stream_resume": False,
                 "sharing": "offline-simulation-only", "recovery": "new-location-quarantine", "persistent_transport": "stdio",
+                "recovery_verification": {"package": "verify-recovery", "restored_target": "verify-restored",
+                                          "mode": "read-only", "activates": False},
                 "relations": "reviewed-split-merge", "review_adapter": "trusted-in-process-only",
                 "maintenance": "explicit-bounded-local-index-tick", "backup_receipts": "same-host-copy",
                 "owner_edit": "paged-preparation-and-reviewed-generation-pinned-revision",
                 "migration": {"max_batch": MAX_BATCH, "preview": "read-only", "review_binding": "converted-request-digest",
                               "entry": "migrate-v2", "default": "commit", "capacity": "checked_on_commit"},
                 "shared_backend": "offline-guard-model-only"}
-    if args.command in {"verify-recovery", "restore-recovery", "simulate"}:
+    if args.command in {"verify-recovery", "verify-restored", "restore-recovery", "simulate"}:
         if args.command == "simulate":
             from agent_knowledge.sync.simulation import run_demo
             return run_demo(args.target)
-        from agent_knowledge.storage.portable import verify_recovery, restore_recovery
+        from agent_knowledge.storage.portable import verify_recovery, verify_restored, restore_recovery
+        if args.command == "verify-restored":
+            return verify_restored(args.target)
         return verify_recovery(args.package) if args.command == "verify-recovery" else restore_recovery(args.package, args.target)
     if args.root is None:
         raise KBError("explicit_root_required")

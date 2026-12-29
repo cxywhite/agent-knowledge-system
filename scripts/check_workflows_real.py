@@ -129,9 +129,14 @@ def main():
     restored = call(cli, ["restore-recovery", str(package_path), str(target)])["result"]
     assert exported["manifest_digest"] == verified["manifest_digest"] == restored["manifest_digest"]
     assert tree(package_path) == frozen and tree(target / "quarantine" / "store") == before == tree(store)
+    restored_before = tree(target)
+    copy_check = call(cli, ["verify-restored", str(target)])["result"]
+    assert copy_check["verified"] and not copy_check["activated"] and copy_check["writes"] == 0
+    assert copy_check["manifest_digest"] == verified["manifest_digest"] and tree(target) == restored_before
     result = dict(state="passed", release=release["release"], source_sha256=PIN, rows=[0, 1, 2, 8, 902],
                   reviewed_order_rejected=True, probe=probe, metadata_preserved=True,
-                  migrated_relations=len(mapping), quarantine_store_files=len(before))
+                  migrated_relations=len(mapping), quarantine_store_files=len(before),
+                  independently_verified_quarantine=True)
     save(out / "workflows.json", result)
     print(json.dumps(result))
 
