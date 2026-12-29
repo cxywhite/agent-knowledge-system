@@ -16,6 +16,8 @@ Use the [packager](../scripts/build_reader.py) function `build(src, target, mani
 
 ## 3. Check behavior and quality
 
+For feature fixes and optimizations, complete [independent Codex user acceptance](independent-codex-acceptance.md) on the frozen candidate in isolation before making it the default. A fresh ordinary session receives the real task, authorized inputs and normal usage guide without development history. Preserve its first-attempt results; the developer fixes reported problems and obtains independent feedback on the revised package. If this run is blocked or unavailable, user acceptance remains pending.
+
 Verify the version, permissions, operation from different working directories, changes in candidates, full and paged reads, queries with no matches, rejected feedback, and duplicate receipts.
 
 For each new algorithm, record gains and regressions on the same questions. Keep features with known quality regressions experimental or available only for comparisons on request. Retain the stable version if you find incorrect decisions, unauthorized access, or incompatible data formats.
@@ -35,6 +37,8 @@ The reader entry point must display its version. Bind feedback to that version a
 ## 6. Review feedback and recover
 
 For each version, summarize actual feedback separately for records that were applied, provided only a lead, offered no help, or remained unverified.
+
+Keep developer regression, independent Codex task outcomes and activation checks separately identified. Include user-visible failures, assistance and remaining limitations when deciding whether a release or Issue is complete.
 
 If a problem occurs, first preserve the affected version, the evidence for review, and the original authorization. Reproduce the issue in isolation to guide the revision.
 

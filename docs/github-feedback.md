@@ -65,6 +65,12 @@ Close an Issue only after checking its scope against the fix, real-data validati
 and the version currently in use. A source change alone is insufficient. Keep
 partially addressed requirements and untested boundaries open.
 
+For future feature fixes and optimizations, include the [independent Codex usage
+report](independent-codex-acceptance.md) alongside developer regression and
+activation evidence. A passing developer script or code review cannot substitute
+for actual task completion in a fresh ordinary Codex session. Missing or blocked
+independent feedback leaves user acceptance pending; do not close on that basis.
+
 `schema` provides `close_template`: a new operation ID, the Issue number, its body
 SHA-256 from `read`, and a redacted resolution summary (at most 2,400 characters).
 Include the source revision, actual verification, and activation evidence.
