@@ -10,6 +10,12 @@
 
 Each question links to the method and comparison tables. Select a chart to open its vector PDF.
 
+### Migration and recovery
+
+#### [Can migration preserve relationships and leave recovery verifiable?](schema2-migration.md)
+
+The native entry migrated and read back 1,000 public passages and consistently rejected larger batches. Fresh independent usage verified seven linked records and a restored quarantine after an initial usability failure prompted a read-only verification command. [Study and exact observations](schema2-migration.md)
+
 ### Retrieval and ranking
 
 #### [Which retriever fits three slots?](embeddings.md)

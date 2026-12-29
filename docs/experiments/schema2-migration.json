@@ -1,0 +1,442 @@
+{
+  "date": "2026-12-29",
+  "source_commit": "aec639626909c8f96aa4f35b4dd7c333915c400d",
+  "historical_commit": "abedbfa67c15be63890505130c460f3de0670672",
+  "current_baseline_commit": "749fd4c8455e2dd3ba069d07fcc7c6aa4d4dd324",
+  "package_sha256": "64db7320fdf0bb22905c88599c6abe774ae0e9abdcbf9b4566a0772364fbedff",
+  "maintenance_release": "maintenance-a64a421a26ea",
+  "public_source_sha256": "0c86a5045886e5795fe9052003873f7d94b88ed3028a33007c51d99e44fd66d9",
+  "public_issue_body_sha256": {
+    "9": "5623b1f5dd62b179918aa109fe193ba143019f16031f5d86ce918835799c47ba",
+    "37": "9baf73430ccbeb8ba7cb6e7f4df3ce60cbef90a48a5c0f06e6b25f2e41e05e81",
+    "40": "44ff1dd77cb8144dc2f62386593ab91988d1ea4cbd7a9ee092136507a8d7459a",
+    "41": "dc114b21b5a6337b345cc863ab39e835034c84642f7e2c5e25990309fec3bd48",
+    "42": "f1ca11e0440fa21a123dce75733e4645f683891d1376950fc50d8e5d283715dc"
+  },
+  "input_transform": "Verbatim bodies and questions; first-240-character summaries; schema-2 wrapper. Same-source BoolQ pair 8/902; explicit Issue links; labeled malformed self-reference variant.",
+  "namespace": "public-source-migration",
+  "migration": {
+    "historical-migration": {
+      "counts": [
+        {
+          "bodies": 1000,
+          "count": 1000,
+          "idempotent": true,
+          "state": "committed_and_read_back"
+        },
+        {
+          "count": 1001,
+          "error": "invalid_batch",
+          "state": "rejected_before_write"
+        },
+        {
+          "count": 2000,
+          "error": "invalid_batch",
+          "state": "rejected_before_write"
+        },
+        {
+          "count": 2001,
+          "error": "integrity_error",
+          "state": "rejected_before_write"
+        }
+      ],
+      "relations": [
+        {
+          "case": "one-way",
+          "error": "invalid_id",
+          "state": "rejected_before_write"
+        },
+        {
+          "case": "bidirectional",
+          "error": "invalid_id",
+          "state": "rejected_before_write"
+        },
+        {
+          "case": "replacement",
+          "error": "invalid_id",
+          "state": "rejected_before_write"
+        },
+        {
+          "case": "external",
+          "records": 1,
+          "state": "preserved"
+        },
+        {
+          "case": "missing-external",
+          "error": "invalid_relation",
+          "state": "rejected_before_write"
+        },
+        {
+          "case": "self-reference",
+          "error": "invalid_id",
+          "state": "rejected_before_write"
+        }
+      ],
+      "native_calls": 27,
+      "preview_supported": false,
+      "preview_and_rejection_writes": 0,
+      "source_files_unchanged": true,
+      "not_exercised": [
+        "process interruption",
+        "revoked identity",
+        "all ACL combinations",
+        "default recovery capacity"
+      ]
+    },
+    "candidate-migration-02": {
+      "counts": [
+        {
+          "bodies": 1000,
+          "count": 1000,
+          "idempotent": true,
+          "state": "committed_and_read_back"
+        },
+        {
+          "count": 1001,
+          "error": "batch_limit",
+          "state": "rejected_before_write"
+        },
+        {
+          "count": 2000,
+          "error": "batch_limit",
+          "state": "rejected_before_write"
+        },
+        {
+          "count": 2001,
+          "error": "batch_limit",
+          "state": "rejected_before_write"
+        }
+      ],
+      "relations": [
+        {
+          "case": "one-way",
+          "records": 2,
+          "state": "preserved"
+        },
+        {
+          "case": "bidirectional",
+          "records": 2,
+          "state": "preserved"
+        },
+        {
+          "case": "replacement",
+          "records": 3,
+          "state": "preserved"
+        },
+        {
+          "case": "external",
+          "records": 1,
+          "state": "preserved"
+        },
+        {
+          "case": "missing-external",
+          "error": "invalid_relation",
+          "state": "rejected_before_write"
+        },
+        {
+          "case": "self-reference",
+          "error": "invalid_relation",
+          "state": "rejected_before_write"
+        }
+      ],
+      "native_calls": 50,
+      "preview_supported": true,
+      "preview_and_rejection_writes": 0,
+      "source_files_unchanged": true,
+      "not_exercised": [
+        "process interruption",
+        "revoked identity",
+        "all ACL combinations",
+        "default recovery capacity"
+      ]
+    }
+  },
+  "regression": {
+    "baseline-real": {
+      "schema": "real-source-acceptance/1",
+      "source_sha256": "0c86a5045886e5795fe9052003873f7d94b88ed3028a33007c51d99e44fd66d9",
+      "offline_issue_records": 3,
+      "imported": 60,
+      "modules_imported": 119,
+      "preview_writes": 0,
+      "verification_writes": 0,
+      "verified": 60,
+      "evidence_filtered": 8,
+      "evidence_pageable": 52,
+      "verification_pages": 3,
+      "verification_seconds": 7.131214599998202,
+      "reader_seconds": 361.06105440002284,
+      "reader_body_pages": 2,
+      "query_review": 60,
+      "query_no_candidate": 0,
+      "real_followup_detected": "generation_changed",
+      "concurrent_read_write": [
+        "incomplete",
+        "incomplete",
+        "incomplete",
+        "incomplete",
+        "review",
+        "review",
+        "review",
+        "review",
+        "review",
+        "review",
+        "review",
+        "review"
+      ],
+      "read_only_write_refused": true,
+      "health": {
+        "checks": {
+          "identity": "passed",
+          "index": "passed",
+          "lock": "passed",
+          "permission": "passed",
+          "snapshot": "passed"
+        },
+        "lock_mode": "read_only",
+        "next_action": "use_reader",
+        "read_only_filesystem_supported": true,
+        "schema": "reader-health/1",
+        "stage": "complete",
+        "state": "ready"
+      },
+      "not_exercised": [
+        "acl_denial",
+        "lock_timeout",
+        "scope_revocation",
+        "identity_drift",
+        "concurrent_multiple_writers",
+        "private_or_unavailable_evidence"
+      ]
+    },
+    "candidate-real-02": {
+      "schema": "real-source-acceptance/1",
+      "source_sha256": "0c86a5045886e5795fe9052003873f7d94b88ed3028a33007c51d99e44fd66d9",
+      "offline_issue_records": 3,
+      "imported": 60,
+      "modules_imported": 119,
+      "preview_writes": 0,
+      "verification_writes": 0,
+      "verified": 60,
+      "evidence_filtered": 8,
+      "evidence_pageable": 52,
+      "verification_pages": 3,
+      "verification_seconds": 8.901285200001439,
+      "reader_seconds": 389.579665199999,
+      "reader_body_pages": 2,
+      "query_review": 60,
+      "query_no_candidate": 0,
+      "real_followup_detected": "generation_changed",
+      "concurrent_read_write": [
+        "incomplete",
+        "incomplete",
+        "incomplete",
+        "incomplete",
+        "review",
+        "review",
+        "review",
+        "review",
+        "review",
+        "review",
+        "review",
+        "review"
+      ],
+      "read_only_write_refused": true,
+      "health": {
+        "checks": {
+          "identity": "passed",
+          "index": "passed",
+          "lock": "passed",
+          "permission": "passed",
+          "snapshot": "passed"
+        },
+        "lock_mode": "read_only",
+        "next_action": "use_reader",
+        "read_only_filesystem_supported": true,
+        "schema": "reader-health/1",
+        "stage": "complete",
+        "state": "ready"
+      },
+      "not_exercised": [
+        "acl_denial",
+        "lock_timeout",
+        "scope_revocation",
+        "identity_drift",
+        "concurrent_multiple_writers",
+        "private_or_unavailable_evidence"
+      ]
+    }
+  },
+  "independent": {
+    "runs_issued": 3,
+    "partial_runs": 1,
+    "environment_blocked_runs": 1,
+    "completed_runs": 1,
+    "first_run_outcome": "migration accepted; quarantine verification incomplete; originals retained",
+    "second_run_outcome": "client quota failure before migration submission; exact initial store and empty output areas retained",
+    "unaided": true,
+    "checks": {
+      "frozen_materials_unchanged": true,
+      "original_store_files_preserved": true,
+      "receipts": 83,
+      "migration_commits": 3,
+      "body_records": 7,
+      "reader_body_records": 7,
+      "reader_page_calls": 20,
+      "body_utf8_bytes": 22274,
+      "verification_states": [
+        "review_required",
+        "review_required",
+        "review_required"
+      ],
+      "evidence_filtered": 5,
+      "relation_cases": [
+        "bidirectional",
+        "replacement",
+        "external_present",
+        "external_missing"
+      ],
+      "limit_preview": 1001,
+      "recovery_files": 31,
+      "native_current_store_reconciliations": 6
+    },
+    "isolation": "New context and independent public-source store; existing sandbox accepted; OS-level strong isolation unverified",
+    "assistance": "No developer assistance or follow-up; native help and ordinary documentation only",
+    "first_attempt_difficulties": [
+      "Initial evidence file creation required current-environment approval; no ACL changes",
+      "Three verify-import calls used numeric candidate revision and returned invalid_request_id; user corrected to string without repeated writes",
+      "Empty-store health was incomplete until native migration indexed the records",
+      "Five long Issue bodies required 20 reader pages",
+      "Five Issue evidence summaries remained filtered, so verify-import returned review_required",
+      "Observation tool text parsing failures occurred before shell execution; retained",
+      "Usage-summary readback comparison encountered JSON integer-to-string keys; retained valid original file"
+    ],
+    "remaining_limits": [
+      "OS-level strong isolation unverified",
+      "Five Issue evidence summaries not expandable in reader",
+      "Default recovery capacity and active restoration not tested",
+      "No scope revocation, all ACL combinations or process interruption evidence",
+      "Model tokens, cache hits, fees and observation overhead unavailable"
+    ]
+  },
+  "activation": {
+    "versions": [
+      "reader-v9",
+      "owner-v7",
+      "maintenance-v1"
+    ],
+    "original_data_migrated": false,
+    "old_versions_preserved": true,
+    "runtime_observations": [
+      {
+        "role": "reader",
+        "command": "health",
+        "exit_code": 0,
+        "observed": {
+          "write_operations": 0,
+          "network_operations": 0,
+          "child_processes": 0
+        }
+      },
+      {
+        "role": "owner",
+        "command": "status",
+        "exit_code": 0,
+        "observed": {
+          "write_operations": 0,
+          "network_operations": 0,
+          "child_processes": 0
+        }
+      }
+    ]
+  },
+  "performance": "Concurrent regressions, uncontrolled cache and load. Elapsed times are descriptive; no speedup inference.",
+  "quarantine_verification": {
+    "state": "passed",
+    "source_files_unchanged": true,
+    "verification_writes": 0,
+    "valid_file_count": 32,
+    "calls": [
+      {
+        "label": "valid-copy",
+        "exit_code": 0,
+        "state": "verified"
+      },
+      {
+        "label": "package-rejects-quarantine",
+        "exit_code": 2,
+        "state": "integrity_error"
+      },
+      {
+        "label": "missing-notice",
+        "exit_code": 2,
+        "state": "integrity_error"
+      },
+      {
+        "label": "wrong-notice",
+        "exit_code": 2,
+        "state": "integrity_error"
+      },
+      {
+        "label": "changed-object",
+        "exit_code": 2,
+        "state": "integrity_error"
+      },
+      {
+        "label": "extra-file",
+        "exit_code": 2,
+        "state": "integrity_error"
+      }
+    ],
+    "controls": "Fresh corruption copies of retained real recovery output; originals preserved; no business facts invented",
+    "not_exercised": [
+      "default capacity",
+      "concurrent hostile mutation",
+      "all ACL combinations"
+    ]
+  },
+  "editing": {
+    "state": "passed",
+    "source_sha256": "0c86a5045886e5795fe9052003873f7d94b88ed3028a33007c51d99e44fd66d9",
+    "release": "daily-64db7320fdf0",
+    "full_metadata_roundtrip": true,
+    "changed_metadata_fields": [
+      "evidence_refs",
+      "preconditions",
+      "summary"
+    ],
+    "unmodified_fields_preserved": true,
+    "old_revision_preserved": true,
+    "old_files_preserved": true,
+    "exact_replay": true,
+    "read_only_reader_refused": true,
+    "wrong_digest_refused": true,
+    "missing_digest_refused": true,
+    "stale_revision_refused": true,
+    "generation_change_refused": true,
+    "preview_and_read_writes": 0,
+    "edit_page_counts": [
+      4,
+      26
+    ],
+    "body_pages": 2,
+    "not_exercised": [
+      "scope_revocation",
+      "disputed_record",
+      "hidden_dependency",
+      "acl_denial",
+      "process_interruption"
+    ]
+  },
+  "evidence_sha256": {
+    "historical-migration/acceptance.json": "73098aa6846a973b319a9ba4734597891cf1b2cf10e295e1ed5bba0e87cc5ea9",
+    "candidate-migration-02/acceptance.json": "86a173ac78865a1abd6732c94055ef592e7ce492bde8b3453d28648def5c3bdc",
+    "baseline-real/acceptance.json": "4869a0366887467b24175e73a445f1052baae43bd947d029969fac5aa5644cdd",
+    "candidate-real-02/acceptance.json": "96b3311e2f2ee242523fbd599251d0087cbb505aa4942f8be79559cc23a8fbc8",
+    "candidate-edit-02/acceptance.json": "f9187372109e77c2bd55e34c6f980c0e28a6f744d193719b442f0f020a5a1b80",
+    "candidate-workflows-02/workflows.json": "fbfac9ad441c13cf82834d4a37a8d000124d84c5e4c7aa46976dd83779a838eb",
+    "independent-review.json": "4f30170280a44cf5882ec8effa386e0229cb42ff67b84260e4888d6dd492cedf",
+    "verification.json": "e0f6e70ffae7823a6844505da45227abedec1351e2569146c3acb5d545166ace",
+    "activation.json": "6554277aa53d6ded18232f7c991db7e586b3d781b34c992c42be2b3bca1fae51"
+  }
+}
