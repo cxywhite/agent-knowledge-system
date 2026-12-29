@@ -15,6 +15,10 @@ Use the fixed `issue.py` entry point in the current local guide. Check `capabili
 | `submit OP --reviewed SHA256` | Send the draft matching the reviewed digest. Each operation allows at most one POST attempt. |
 | `status OP` | Check local status only. |
 | `query OP` | Use the original operation ID for a read-only check against GitHub and save the verified receipt. |
+| `prepare-close` | Bind the current Issue identity and content to a local resolution review supplied on stdin. |
+| `close-preview OP OFFSET` | Page through the exact local closure plan, including the only permitted remote state change. |
+| `close-submit OP --reviewed SHA256` | Make at most one PATCH attempt to mark the reviewed Issue completed, then verify by GET. |
+| `close-status OP` / `close-query OP` | Inspect the closure ledger locally, or reconcile that same operation by GET. |
 
 ~~~text
 Problem observed in use
@@ -53,13 +57,39 @@ Reader access, store maintenance rights, and permission to submit to GitHub are 
 
 The entry point pins the target repository, program location, and program digest. GCM uses the existing Windows login. The program captures credentials from the subprocess and passes them only in memory. Credentials never appear in command lines, drafts, receipts, or return values.
 
-All transfers use HTTPS with certificate verification. The entry point never follows redirects or loads the user's `curl` configuration. It supports only creating and querying Issues. It cannot change code or permissions, edit existing Issues, add comments, or close Issues.
+All transfers use HTTPS with certificate verification. The entry point never follows redirects or loads the user's `curl` configuration. It supports creating and querying Issues and explicitly reviewed completion. The only permitted PATCH sets `state=closed` and `state_reason=completed` on a positive Issue number in this repository. It cannot change code or permissions, edit an Issue title or body, add comments, reopen, delete, or act on a pull request.
+
+## Close a verified, deployed fix
+
+Close an Issue only after checking its scope against the fix, real-data validation,
+and the version currently in use. A source change alone is insufficient. Keep
+partially addressed requirements and untested boundaries open.
+
+`schema` provides `close_template`: a new operation ID, the Issue number, its body
+SHA-256 from `read`, and a redacted resolution summary (at most 2,400 characters).
+Include the source revision, actual verification, and activation evidence.
+`prepare-close` reads the live Issue and stores a plan in the existing ledger.
+This resolution stays local; no comment is posted. Follow every `close-preview`
+page before submitting the exact `payload_sha256`. Explicit task authorization
+is required in addition to the reviewed digest.
+
+Before PATCH, the tool rechecks repository permissions, Issue identity, content,
+and last update time. It durably records the single attempt first. Afterward it
+requires a fresh GET showing `closed` / `completed` and unchanged title and body.
+This is a preflight and readback check, not a transactional lock on GitHub.
+
+An uncertain outcome permits only `close-query` with the original operation ID.
+A second operation cannot bypass an existing claim for the same Issue identity.
+Reopened or independently changed Issues require review; this tool never retries
+their closure. Readback establishes the current state, not exclusive attribution
+to this operation if another maintainer acted concurrently. Preserve all drafts,
+claims, attempts and receipts, including during an installation upgrade.
 
 If a tool is missing or the program digest changes, the owner must verify the installation or upgrade. Never search for arbitrary executables and run them automatically. `credential_unavailable` can reflect the execution context or an authentication problem. Check the cause before signing in again. When sign-in is necessary, run the fixed GCM browser login command from the local instructions in a trusted local PowerShell session. Agents must never request or receive passwords, private keys, or personal access tokens (PATs).
 
 The entry point leaves the sandbox, access control lists (ACLs), and Git configuration unchanged. If a restricted session needs network access or permission to write to the local ledger, use the original session's approval process for the same entry point. Never bypass restrictions.
 
-Static queries and local draft preparation run offline. Routine knowledge searches and feedback using predefined satisfaction ratings also stay offline. Neither may trigger automatic Issue creation.
+Static queries and new-feedback draft preparation run offline. Closure preparation reads the live Issue before saving its local plan. Routine knowledge searches and feedback using predefined satisfaction ratings also stay offline. Neither may trigger automatic Issue creation.
 
 ## Unknown outcomes and upgrades
 
@@ -74,3 +104,5 @@ Retain all states and copies. Never delete drafts, `claim` records, `attempt` re
 Offline acceptance checks use authorized historical Issues from actual use and copies of original public BoolQ records. They cover preparation, repeated preparation, paged readback, and digest consistency. An independent review checks credential isolation, the fixed destination, the single POST attempt, and recovery with the original ID.
 
 Use the first authorized routine feedback submission to collect end-to-end network evidence for Issue creation and recovery from errors. Never create test Issues in the working repository.
+
+For closure checks, run `python -I -X utf8 -B scripts/check_issue_close_real.py --source REAL_CLOSE_DRAFT --output NEW_DIRECTORY` with a retained plan from authorized maintenance. The output must be a fresh directory outside the repository. This offline check covers immutable preparation, complete preview, review-digest rejection and the transport mutation whitelist. It does not simulate GitHub responses or claim network-failure coverage. An authorized real closure and its verified readback provide separate end-to-end evidence.

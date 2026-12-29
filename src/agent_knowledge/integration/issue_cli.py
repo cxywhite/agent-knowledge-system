@@ -32,6 +32,21 @@ def dispatch(argv, stdin, root, bindings):
             return static
     if argv == ["prepare"]:
         return Ledger(root).prepare(decode(stdin.read(32769)))
+    if argv == ["prepare-close"]:
+        from agent_knowledge.integration.issue_closure import CloseLedger
+        return CloseLedger(root).prepare(decode(stdin.read(32769)), GitHub(bindings, root.parent))
+    if len(argv) == 2 and argv[0] in ("close-status", "close-query"):
+        from agent_knowledge.integration.issue_closure import CloseLedger
+        ledger, op = CloseLedger(root), operation(argv[1])
+        return ledger.status(op) if argv[0] == "close-status" else ledger.query(op, GitHub(bindings, root.parent))
+    if len(argv) == 3 and argv[0] == "close-preview":
+        from agent_knowledge.integration.issue_closure import CloseLedger
+        require(re.fullmatch(r"0|[1-9][0-9]{0,4}", argv[2]) is not None, "invalid_offset")
+        return CloseLedger(root).preview(operation(argv[1]), int(argv[2]))
+    if len(argv) == 4 and argv[0] == "close-submit" and argv[2] == "--reviewed":
+        from agent_knowledge.integration.issue_closure import CloseLedger
+        require(re.fullmatch(r"[0-9a-f]{64}", argv[3]) is not None, "invalid_digest")
+        return CloseLedger(root).submit(operation(argv[1]), argv[3], GitHub(bindings, root.parent))
     if len(argv) == 2 and argv[0] == "status":
         return Ledger(root).status(operation(argv[1]))
     if len(argv) == 3 and argv[0] == "preview":
@@ -75,4 +90,4 @@ def main(argv, root, bindings):
     if len(wire) > 4096:
         wire = canonical(dict(state="budget_blocked", next_action="use_specific_operation"))+b"\n"
     sys.stdout.buffer.write(wire)
-    return 0 if result.get("state") in ("ready","capabilities","schema","prepared","submitted","issues","issue","preview") else 2
+    return 0 if result.get("state") in ("ready","capabilities","schema","prepared","submitted","issues","issue","preview","close_prepared","closed") else 2

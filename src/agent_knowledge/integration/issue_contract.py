@@ -173,7 +173,11 @@ def describe(command):
                               "doctor":"authenticated_read", "list":"authenticated_read",
                               "list PAGE:OFFSET":"authenticated_read", "read NUMBER [OFFSET]":"authenticated_read",
                               "query OP":"authenticated_read_and_local_receipt",
-                              "submit OP --reviewed SHA256":"explicit_remote_create"},
+                              "submit OP --reviewed SHA256":"explicit_remote_create",
+                              "prepare-close":"authenticated_read_and_local_create",
+                              "close-status OP":"local_read", "close-preview OP OFFSET":"local_read",
+                              "close-query OP":"authenticated_read_and_local_receipt",
+                              "close-submit OP --reviewed SHA256":"explicit_remote_close_completed"},
                     limits=dict(input_bytes=MAX_INPUT, title_chars=160, body_chars=12000, response_bytes=4096),
                     retry_policy="query_original_operation_only", credentials="memory_only",
                     automatic_submission=False)
@@ -184,6 +188,10 @@ def describe(command):
                     "title":{"type":"string","minLength":1,"maxLength":160},
                     "body":{"type":"string","minLength":1,"maxLength":12000}}),
                     template={"operation_id":"<NEW_UUID_V4>","title":"<REDACTED_TITLE>","body":"<REVIEWED_REAL_FEEDBACK>"},
-                    stdin="prepare only; UTF-8 JSON", next_action="prepare_then_review_digest",
+                    close_template={"operation_id":"<NEW_UUID_V4>","number":1,
+                                    "expected_body_sha256":"<SHA256_FROM_READ>",
+                                    "resolution":"<REVIEWED_FIX_REAL_TEST_AND_ACTIVATION_EVIDENCE>"},
+                    close_semantics="Evidence stays local; only state=closed,state_reason=completed is sent. One PATCH attempt; query original ID after uncertainty.",
+                    stdin="prepare or prepare-close; UTF-8 JSON", next_action="prepare_then_review_digest",
                     review="Caller must verify authorization and remove private facts; lint is only a precheck.")
     return None

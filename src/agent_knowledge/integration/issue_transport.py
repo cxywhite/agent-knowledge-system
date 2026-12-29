@@ -66,7 +66,9 @@ class GitHub:
         allowed = (path == "/user" or path == PREFIX or path == PREFIX + "/issues"
                    or re.fullmatch(re.escape(PREFIX) + r"/issues/[1-9][0-9]{0,9}", path)
                    or re.fullmatch(re.escape(PREFIX) + r"/issues\?[A-Za-z0-9=&%_.:+-]+", path))
-        require(allowed and (method == "GET" and data is None or method == "POST" and path == PREFIX + "/issues"),
+        close = (method == "PATCH" and re.fullmatch(re.escape(PREFIX) + r"/issues/[1-9][0-9]{0,9}", path)
+                 and type(data) is dict and data == {"state": "closed", "state_reason": "completed"})
+        require(allowed and (method == "GET" and data is None or method == "POST" and path == PREFIX + "/issues" or close),
                 "unsupported_remote_action")
         exe = self.binary("curl")
         secret = self.secret()

@@ -11,6 +11,7 @@ MODULES = (
     "agent_knowledge/storage/safeio.py", "agent_knowledge/integration/__init__.py",
     "agent_knowledge/integration/issue_contract.py", "agent_knowledge/integration/issue_service.py",
     "agent_knowledge/integration/issue_transport.py", "agent_knowledge/integration/issue_cli.py",
+    "agent_knowledge/integration/issue_closure.py",
 )
 
 LAUNCH = '''"""Fixed local issue entry. No knowledge-store binding."""

@@ -35,6 +35,7 @@ class Ledger:
     def prepare(self, value):
         draft = validate(value)
         op = draft["operation_id"]
+        require(not self.exists(op + "/close-draft.json"), "operation_conflict")
         name = op + "/draft.json"
         expected = payload_digest(draft)
         if not self.exists(name):
